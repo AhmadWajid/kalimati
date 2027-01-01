@@ -1,4 +1,4 @@
-name: Publish ArabicHub
+name: Publish Kalimati
 on:
   push:
     branches: [main]

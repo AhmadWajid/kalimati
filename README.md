@@ -1,10 +1,14 @@
-# ArabicHub study site
+# Kalimati · كلماتي
+
+[Open Kalimati](https://ahmadwajid.github.io/kalimati/)
+
+Kalimati means “my words” in Arabic. This independent project used the [ArabicHub app](https://play.google.com/store/apps/details?id=com.zinteli.arabichub) by Zintelli Ltd as a reference for the course structure and study activities. It reads compatible course files supplied by the learner. The original lessons belong to their respective authors. Kalimati is unaffiliated with Zintelli Ltd.
 
 A personal Next.js and React study site for English-speaking Arabic learners. Study locally or publish the static interface on GitHub Pages. The site runs without a hosted database.
 
 ## Run locally
 
-Use Node.js 22.22 or newer. Run `npm ci`, then `npm run dev` and visit [ArabicHub](http://127.0.0.1:3140). Keep using that address to see the same local progress. The server listens on the loopback interface.
+Use Node.js 22.22 or newer. Run `npm ci`, then `npm run dev` and visit [Kalimati](http://127.0.0.1:3140). Keep using that address to see the same local progress. The server listens on the loopback interface.
 
 For a production build, run `npm run build` and then `npm start` with the development server stopped. Both use port 3140. Run `npm test` for the course and review tests and `npm run typecheck` for TypeScript.
 
@@ -39,7 +43,7 @@ On the original browser, open **Progress → Download private device file**. On 
 
 ## Google Drive
 
-On the device with your existing progress, open **Progress → Continue with Google**. Confirm the account, select **Include my course for other devices** if desired, then press **Connect & sync**. Wait for **Saved to Drive** before leaving the page. Sign in with that same account on the second device.
+On the device with your existing progress, open **Progress → Continue with Google**. Confirm the account, select the option to save lessons in Drive if desired, then press **Connect & sync**. Wait for **Saved to Drive** before leaving the page. Sign in with that same account on the second device.
 
 The first sync merges both histories. While connected, changes upload automatically. Use **Sync now** to pull changes from another browser. Reconnect after a reload or when Google’s short-lived token expires. Offline edits remain in the browser until the next sync. Use one study tab at a time. Disconnect ends the connection in this tab and retains the local profile. Use a separate browser profile for another learner.
 
@@ -50,5 +54,5 @@ Google supplies a verified email and account identifier. The site keeps the acce
 1. In a Google Cloud project enable the Google Drive API, set up Google Auth Platform branding and audience, and add the learners as test users while in testing. Add the scopes `openid`, `email` and `https://www.googleapis.com/auth/drive.appdata`.
 2. Create a [web application OAuth client](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid). Register the JavaScript origins `http://127.0.0.1:3140` and the actual HTTPS host, without a repository path. Use a domain where you trust every hosted project, since browser storage and OAuth origins are shared across paths.
 3. Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the ignored `.env.local` for local use and set the GitHub Actions repository variable `GOOGLE_CLIENT_ID` to the same public client ID. Restart the dev server after changes. Never provide a client secret. The site uses [Google's browser token flow](https://developers.google.com/identity/oauth2/web/guides/use-token-model).
-4. For Pages, select GitHub Actions as the Pages source, set the repository variable `PAGES_ENABLED` to `true` and run **Publish ArabicHub**. Future pushes to main deploy automatically. Run the workflow again after changing the client ID. `npm run build:pages` builds a static preview for `/arabichub` by default. Use `PAGES_PATH` to override the base path.
+4. For Pages, select GitHub Actions as the Pages source, set the repository variable `PAGES_ENABLED` to `true` and run **Publish Kalimati**. Future pushes to main deploy automatically. Run the workflow again after changing the client ID. `npm run build:pages` builds a static preview for `/kalimati` by default. Use `PAGES_PATH` to override the base path.
 5. CI runs type checks and the sync tests using synthetic data. Run the full study suite locally with a compatible course.

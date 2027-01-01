@@ -17,7 +17,7 @@ export function Transfer() {
   function download() {
     const a = document.createElement('a')
     a.href = URL.createObjectURL(new Blob([backup(p)], { type: 'application/json' }))
-    a.download = 'arabichub-progress-' + dateKey() + '.json'
+    a.download = 'kalimati-progress-' + dateKey() + '.json'
     a.click()
     setTimeout(() => URL.revokeObjectURL(a.href), 1000)
   }
@@ -31,7 +31,7 @@ export function Transfer() {
       show(mergeProgress(c, p, text, allowed))
       remember(JSON.stringify(p))
     } catch {
-      fail('Choose a compatible ArabicHub study JSON file. Nothing was changed.')
+      fail('Choose a compatible Kalimati study JSON file. Nothing was changed.')
     }
   }
   function apply() {

@@ -1,3 +1,4 @@
+import { Credit } from './Credit'
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Cloud, CloudCheck, Download, Upload, RefreshCw } from 'lucide-react'
 import { activities, catalogue, type Catalogue, type Progress } from '@/lib/study'
@@ -179,7 +180,7 @@ export function useCloud(
       saveLocal(text, catalog, next)
       identify(undefined)
     } catch {
-      fail('Open a compatible ArabicHub device or course file. Check that browser storage is available.')
+      fail('Open a compatible Kalimati device or course file. Check that browser storage is available.')
     }
   }
   function download() {
@@ -190,26 +191,27 @@ export function useCloud(
     })
     const link = document.createElement('a')
     link.href = URL.createObjectURL(new Blob([file], { type: 'application/json' }))
-    link.download = 'arabichub-device.json'
+    link.download = 'kalimati-device.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 2000)
   }
   const pending = session && (sending || session.last !== backup(p))
-  const status =
-    busy ||
-    (storage
-      ? 'Storage unavailable'
-      : issue
-        ? 'Sync paused'
-        : session
-          ? pending
-            ? 'Saving…'
-            : 'Saved to Drive'
-          : account
-            ? 'Confirm account'
-            : linked
-              ? 'Reconnect Google'
-              : 'Google Drive')
+  const status = !clientId
+    ? 'Private device transfer'
+    : busy ||
+      (storage
+        ? 'Storage unavailable'
+        : issue
+          ? 'Sync paused'
+          : session
+            ? pending
+              ? 'Saving…'
+              : 'Saved to Drive'
+            : account
+              ? 'Confirm account'
+              : linked
+                ? 'Reconnect Google'
+                : 'Google Drive')
   const panel = (
     <section className="drive-panel">
       <div className="row spread">
@@ -253,7 +255,7 @@ export function useCloud(
           {c && (
             <label className="row">
               <input type="checkbox" checked={include} onChange={(e) => choose(e.target.checked)} />
-              Include my course for other devices
+              Also save the lessons in my Drive so I can open them on another device.
             </label>
           )}
           <div className="row">
@@ -284,8 +286,9 @@ export function useCloud(
         </>
       ) : (
         <p>
-          {c ? 'Your progress is saved in this browser. ' : ''}Google sign-in needs a web client ID. You
-          can transfer your course and progress with a private device file.
+          {c
+            ? 'Progress saves in this browser. To move your lessons and progress to another device, download a private device file.'
+            : 'On your original device, open Progress and choose Download private device file. Open that file here to continue.'}
         </p>
       )}
       {issue && <p role="alert">{issue}</p>}
@@ -298,13 +301,13 @@ export function useCloud(
     </section>
   )
   const welcome = !loaded ? (
-    <main className="empty">Opening ArabicHub…</main>
+    <main className="empty">Opening Kalimati…</main>
   ) : (
     <main className="welcome">
       <article className="card">
         <div className="brand">
           <img src={base + '/mark.svg'} alt="" width="34" height="36" />
-          ArabicHub
+          Kalimati
         </div>
         <div className="hero">
           <h1>Start studying</h1>
@@ -329,6 +332,7 @@ export function useCloud(
           />
         </label>
         <p>Files open in this browser. Only connect on a device you trust.</p>
+        <Credit />
       </article>
     </main>
   )

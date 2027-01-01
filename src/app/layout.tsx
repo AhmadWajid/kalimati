@@ -2,7 +2,7 @@ import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-naskh-arabic'
 import './globals.css'
 export const metadata = {
-  title: 'ArabicHub · Learn Arabic',
+  title: 'Kalimati · Learn Arabic',
   description: 'Study Arabic, build your vocabulary, and review at your own pace.',
 }
 export default function Layout({ children }: { children: React.ReactNode }) {

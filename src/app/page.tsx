@@ -13,6 +13,7 @@ import { Learn, UnitView } from '@/components/Learn'
 import { Library } from '@/components/Library'
 import { Practice, ProgressView } from '@/components/Practice'
 import { storageKey as key } from '@/lib/transfer'
+import { Credit } from '@/components/Credit'
 import { useCloud } from '@/components/Cloud'
 import { Session } from '@/components/Session'
 
@@ -110,7 +111,7 @@ export default function Home() {
         <div className="bar wrap">
           <a href="#learn" className="brand">
             <img src={process.env.NEXT_PUBLIC_BASE_PATH + '/mark.svg'} alt="" width="34" height="36" />
-            ArabicHub
+            Kalimati
           </a>
           <nav>
             {links.map(([slug, label, Icon]) => (
@@ -156,6 +157,7 @@ export default function Home() {
         ) : (
           <ProgressView />
         )}
+        <Credit />
       </main>
       {round && <Session round={round} close={() => session(undefined)} />}
       {modal === 'settings' ? (
