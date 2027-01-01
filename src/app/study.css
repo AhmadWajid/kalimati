@@ -727,3 +727,31 @@ dialog:has(.builder) {
     padding: 12px;
   }
 }
+
+.activity-spot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 5px 0;
+  color: var(--green);
+  font-size: 13px;
+  font-weight: 650;
+}
+.activity-spot progress {
+  width: min(34%, 100px);
+  height: 5px;
+}
+.resume-deck {
+  width: 100%;
+  margin-bottom: 16px;
+  color: var(--green);
+}
+#activities .meta {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+}
+.activity-heading {
+  flex-wrap: wrap;
+}

@@ -105,7 +105,22 @@ export type Memory = {
 }
 export type Totals = { xp: number; studied: number; correct: number }
 export type Daily = Totals & { parts?: Record<string, Totals> }
+export type ActivitySpot = {
+  index: number
+  missed: number[]
+  turned?: boolean
+  result?: boolean
+  choice?: number
+  seed?: number
+}
 export type Progress = {
+  // Retain reset timestamps so older backups cannot reopen finished activities.
+  activities?: Record<string, { at: number; spot?: ActivitySpot }>
+
+  practice?: {
+    deck: ReturnType<typeof packDeck>
+    spot: ActivitySpot & { input?: string }
+  }
   bookmarkTimes?: Record<string, number>
   preferencesChanged?: number
   positionChanged?: number
@@ -196,7 +211,8 @@ export function schedule(m: Memory | undefined, rating: Rating, now = Date.now()
       : rating === 'hard'
         ? Math.max(1, old - 1)
         : Math.min(7, old + (rating === 'easy' ? 2 : 1))
-  const minutes = rating === 'hard' ? 30 : [5, 1440, 4320, 10080, 20160, 43200, 86400, 172800][level]
+  const minutes =
+    rating === 'hard' ? 30 : [5, 1440, 4320, 10080, 20160, 43200, 86400, 172800][level]
   return {
     level,
     due: now + minutes * 60000,
@@ -232,10 +248,10 @@ export function isCorrect(item: Item, value: string, reverse: boolean) {
       : [item.english, ...(item.alternativeEnglish || [])].some((s) => normalize(s) === key))
   )
 }
-export function shuffle<T>(list: T[]) {
+export function shuffle<T>(list: T[], random = Math.random) {
   const copy = list.slice()
   for (let i = copy.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
+    const j = Math.floor(random() * (i + 1))
     ;[copy[i], copy[j]] = [copy[j], copy[i]]
   }
   return copy
@@ -268,7 +284,45 @@ export type Round = {
   lesson?: string
   remaining?: Item[]
   answerPool?: Item[]
+  resumePractice?: boolean
 }
+// A shuffled practice deck needs its original order even after studyOrder changes.
+export function packDeck(r: Round) {
+  return {
+    title: r.title,
+    mode: r.mode,
+    reverse: r.reverse,
+    items: r.items.map((w) => w.id),
+    remaining: r.remaining?.map((w) => w.id),
+    answerPool: r.answerPool?.map((w) => w.id),
+    drills: r.drills?.map((d) => d.id),
+  }
+}
+
+export function restoreDeck(c: Catalogue, saved: Progress['practice']): Round | undefined {
+  if (!saved) return
+  const { deck, spot } = saved
+  const items = new Map([...c.words, ...c.sentences, ...c.alphabet].map((w) => [w.id, w]))
+  const drills = new Map(c.units.flatMap((u) => u.drills).map((d) => [d.id, d]))
+  const get = (id: string) => items.get(id)!
+  const round = {
+    ...deck,
+    items: deck.items.map(get),
+    remaining: deck.remaining?.map(get),
+    answerPool: deck.answerPool?.map(get),
+    drills: deck.drills?.map((id) => drills.get(id)!),
+  }
+  if (
+    round.items.some((w) => !w) ||
+    round.remaining?.some((w) => !w) ||
+    round.answerPool?.some((w) => !w) ||
+    round.drills?.some((d) => !d) ||
+    spot.index >= sizeOf(round)
+  )
+    return
+  return round
+}
+
 export function activities(u: Unit): Round[] {
   const rounds: Round[] = []
   const add = (r: Round) => rounds.push({ ...r, lesson: u.key + ':' + rounds.length })
@@ -302,9 +356,42 @@ export function activities(u: Unit): Round[] {
   return rounds.sort((a, b) => Number(!!b.notes) - Number(!!a.notes))
 }
 export const sizeOf = (r: Round) => r.notes?.length || r.drills?.length || r.items.length
+export function saveSpot(
+  p: Progress,
+  key: string,
+  spot: ActivitySpot | undefined,
+  at: number,
+): Progress {
+  const previous = p.activities?.[key]
+  if (!spot && !previous?.spot) return p
+  return {
+    ...p,
+    ...(spot ? { current: key.split(':')[0], positionChanged: at } : {}),
+    activities: { ...p.activities, [key]: { at: Math.max(at, (previous?.at || 0) + 1), spot } },
+  }
+}
+
+export function savedSpot(p: Progress, round: Round) {
+  const spot = round.lesson && p.activities?.[round.lesson]?.spot
+  return spot && spot.index < sizeOf(round) ? spot : undefined
+}
+
+export function latestActivity(steps: Round[], p: Progress) {
+  let latest: Round | undefined
+  let time = 0
+  for (const step of steps) {
+    const at = step.lesson ? p.activities?.[step.lesson]?.at : undefined
+    if (at && at > time && savedSpot(p, step)) {
+      latest = step
+      time = at
+    }
+  }
+  return latest
+}
+
 export function nextUp(u: Unit, p: Progress) {
   const steps = activities(u)
-  return steps.find((r) => !p.done.includes(r.lesson!)) || steps[0]
+  return latestActivity(steps, p) || steps.find((r) => !p.done.includes(r.lesson!)) || steps[0]
 }
 export const doneCount = (u: Unit, p: Progress) =>
   activities(u).filter((r) => p.done.includes(r.lesson!)).length
@@ -319,6 +406,7 @@ export function stats(words: Item[], p: Progress) {
 }
 
 export function completeActivity(c: Catalogue, p: Progress, lesson: string, now: number) {
+  p = saveSpot(p, lesson, undefined, now)
   if (p.done.includes(lesson)) return p
   const done = [...p.done, lesson]
   const id = lesson.split(':')[0]

@@ -24,6 +24,9 @@ import {
   activities,
   doneCount,
   nextUp,
+  latestActivity,
+  savedSpot,
+  saveSpot,
   dateKey,
   dayOffset,
   sizeOf,
@@ -46,7 +49,8 @@ export function DailyGoal() {
       <div className="goal row">
         <div
           style={{
-            background: 'conic-gradient(var(--green) ' + (xp / p.goal) * 360 + 'deg,var(--muted) 0)',
+            background:
+              'conic-gradient(var(--green) ' + (xp / p.goal) * 360 + 'deg,var(--muted) 0)',
           }}
           className="ring"
         >
@@ -137,11 +141,13 @@ export function Learn() {
         <p>{s.subtitle}.</p>
         <div className="actions row">
           <button className="primary" onClick={begin}>
-            {nextUp(u, p).notes
-              ? 'Read lesson notes'
-              : doneCount(u, p)
-                ? 'Continue learning'
-                : 'Start lesson'}
+            {latestActivity(activities(u), p)
+              ? 'Resume learning'
+              : nextUp(u, p).notes
+                ? 'Read lesson notes'
+                : doneCount(u, p)
+                  ? 'Continue learning'
+                  : 'Start lesson'}
             <ArrowRight size={18} />
           </button>
           <button className="secondary" onClick={() => vocab({ stage })}>
@@ -204,7 +210,11 @@ export function Learn() {
                   <span className="grow">
                     <span className="mini row">
                       {b ? a : 'Unit ' + (i + 1)}
-                      {active && <span className="badge">{count ? 'In progress' : 'Up next'}</span>}
+                      {active && (
+                        <span className="badge">
+                          {count || latestActivity(activities(unit), p) ? 'In progress' : 'Up next'}
+                        </span>
+                      )}
                     </span>
                     <strong>{b || a}</strong>
                     <span className="meta">
@@ -259,19 +269,29 @@ export function Learn() {
 }
 export function UnitView({ u }: { u: Unit }) {
   const { go, start, p, vocab, set, c, toast } = useStudy()
-  const [index, move] = useState(0)
   const steps = activities(u)
   const reading = steps.find((r) => r.notes)
+  const index = reading ? (savedSpot(p, reading)?.index ?? 0) : 0
+  function move(i: number) {
+    if (!reading) return
+    const now = Date.now()
+    set((s) => saveSpot(s, reading.lesson!, i ? { index: i, missed: [] } : undefined, now))
+  }
   const tasks = steps.filter((r) => !r.notes)
   const read = !!reading && p.done.includes(reading.lesson!)
   const count = tasks.filter((r) => p.done.includes(r.lesson!)).length
-  const next = tasks.find((r) => !p.done.includes(r.lesson!)) || tasks[0]
+  const inProgress = tasks.filter((r) => savedSpot(p, r))
+  const paused = latestActivity(inProgress, p)
+  const next = paused || tasks.find((r) => !p.done.includes(r.lesson!)) || tasks[0]
   const [number, name] = u.title.split(' · ')
   function finish() {
+    if (reading && read) move(0)
     if (reading && !read) {
       const now = Date.now()
       set((s) =>
-        s.done.includes(reading.lesson!) ? s : credit(completeActivity(c, s, reading.lesson!, now), 10),
+        s.done.includes(reading.lesson!)
+          ? s
+          : credit(completeActivity(c, s, reading.lesson!, now), 10),
       )
       toast('Notes complete · +10 XP')
     }
@@ -286,11 +306,13 @@ export function UnitView({ u }: { u: Unit }) {
         {next && (
           <button className="secondary" onClick={() => start(next)}>
             <Play size={15} fill="currentColor" />
-            {count === tasks.length
-              ? 'Review activities'
-              : count
-                ? 'Continue practice'
-                : 'Start practice'}
+            {paused
+              ? 'Resume practice'
+              : count === tasks.length
+                ? 'Review activities'
+                : count
+                  ? 'Continue practice'
+                  : 'Start practice'}
           </button>
         )}
       </div>
@@ -341,7 +363,7 @@ export function UnitView({ u }: { u: Unit }) {
           <div className="row spread activity-heading">
             <h2>Activities</h2>
             <p>
-              {count} of {tasks.length} complete
+              {count} of {tasks.length} complete{paused && ' · ' + inProgress.length + ' active'}
             </p>
           </div>
           <section className="card rows">
@@ -355,22 +377,34 @@ export function UnitView({ u }: { u: Unit }) {
                       ? MessagesSquare
                       : BookOpen
               const done = p.done.includes(r.lesson!)
+              const spot = savedSpot(p, r)
               return (
                 <button
                   key={r.lesson}
                   onClick={() => start(r)}
-                  className={'listrow' + (!done && r === next ? ' upcoming' : '')}
+                  className={'listrow' + (r === next && (!done || spot) ? ' upcoming' : '')}
                 >
                   <span className="square">
                     {done ? <Check aria-label="Complete" /> : <Icon size={20} />}
                   </span>
                   <span className="grow">
                     <strong>{r.title}</strong>
+                    {spot && (
+                      <span className="activity-spot">
+                        Resume · {spot.index + 1} of {sizeOf(r)}
+                        <progress
+                          max={sizeOf(r)}
+                          value={spot.index + Number(spot.result !== undefined)}
+                        />
+                      </span>
+                    )}
                     <span className="meta">
-                      {r.drills ? sizeOf(r) + ' questions' : r.items.map((w) => w.english).join(' · ')}
+                      {r.drills
+                        ? sizeOf(r) + ' questions'
+                        : r.items.map((w) => w.english).join(' · ')}
                     </span>
                   </span>
-                  {r === next && !done ? (
+                  {spot || (r === next && !done) ? (
                     <Play size={16} fill="currentColor" />
                   ) : (
                     <ChevronRight size={17} />
@@ -380,7 +414,10 @@ export function UnitView({ u }: { u: Unit }) {
             })}
           </section>
           {!!u.words.length && (
-            <button className="secondary wide" onClick={() => vocab({ unit: u.key, stage: u.stage })}>
+            <button
+              className="secondary wide"
+              onClick={() => vocab({ unit: u.key, stage: u.stage })}
+            >
               <Layers size={17} />
               Study {u.words.length} words
             </button>

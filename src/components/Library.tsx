@@ -13,7 +13,7 @@ import {
   BookOpen,
 } from 'lucide-react'
 import { matches, practicePool, stats, vocabularyPool, isSingle, type Item } from '@/lib/study'
-import { Arabic, Audio, Save, Select, useStudy, fmt } from './shared'
+import { ResumeDeck, Arabic, Audio, Save, Select, useStudy, fmt } from './shared'
 import { Configure, StudyThrough } from './StudySetup'
 export function Library({ params }: { params: URLSearchParams }) {
   const { c, p, detail } = useStudy()
@@ -104,6 +104,7 @@ export function Library({ params }: { params: URLSearchParams }) {
           ))}
         </div>
       </div>
+      <ResumeDeck />
       {!sentences && <StudyThrough onChange={changeThrough} />}
       <div className="browse-tools">
         <label className="search">

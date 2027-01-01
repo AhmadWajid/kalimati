@@ -24,7 +24,7 @@ import {
   doneCount,
   type Item,
 } from '@/lib/study'
-import { Arabic, Audio, Select, useStudy, fmt } from './shared'
+import { ResumeDeck, Arabic, Audio, Select, useStudy, fmt } from './shared'
 import { Transfer } from './Transfer'
 import { DailyGoal } from './Learn'
 import { StudySetup, StudyThrough } from './StudySetup'
@@ -80,6 +80,7 @@ export function Practice() {
           ))}
         </div>
       </div>
+      <ResumeDeck />
       {!sentences && <StudyThrough onChange={() => change(0)} />}
       <div className="practice-grid">
         <section className="card practice-deck">

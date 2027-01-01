@@ -3,6 +3,7 @@ import {
   useContext,
   useEffect,
   useRef,
+  useMemo,
   useState,
   useSyncExternalStore,
   type Dispatch,
@@ -10,8 +11,16 @@ import {
 } from 'react'
 import { pauseDownload, selectVoice, startDownload, voiceState, watchVoice } from '@/lib/voicePack'
 import { deviceVoice, speak, stopSpeech, subscribe, pendingText } from '@/lib/reader'
-import { Bookmark, ChevronDown, Volume2, X } from 'lucide-react'
-import { strip, type Catalogue, type Item, type Progress, type Round } from '@/lib/study'
+import { Play, Bookmark, ChevronDown, Volume2, X } from 'lucide-react'
+import {
+  restoreDeck,
+  sizeOf,
+  strip,
+  type Catalogue,
+  type Item,
+  type Progress,
+  type Round,
+} from '@/lib/study'
 
 export type Page = 'learn' | 'vocabulary' | 'practice' | 'progress'
 export type LibraryOptions = { unit?: string; stage?: number; filter?: string; sentences?: boolean }
@@ -280,5 +289,25 @@ function VoiceSetting() {
         </button>
       )}
     </div>
+  )
+}
+
+export function ResumeDeck() {
+  const { p, c, start } = useStudy()
+  const round = useMemo(() => restoreDeck(c, p.practice), [c, p.practice])
+  if (!round || !p.practice) return null
+  return (
+    <button
+      className="card listrow resume-deck"
+      onClick={() => start({ ...round, resumePractice: true })}
+    >
+      <Play size={18} />
+      <span className="grow">
+        <strong>Resume · {round.title}</strong>
+        <span className="meta">
+          {p.practice.spot.index + 1} of {sizeOf(round)} · Saved on this device
+        </span>
+      </span>
+    </button>
   )
 }

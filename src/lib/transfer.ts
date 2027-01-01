@@ -4,7 +4,8 @@ export const storageKey = 'arabichub.study.v1'
 export const progressFormat = 'arabichub-study-transfer-v1'
 
 export function backup(p: Progress) {
-  return JSON.stringify({ format: progressFormat, source: 'website', progress: p })
+  const { practice, ...progress } = p
+  return JSON.stringify({ format: progressFormat, source: 'website', progress })
 }
 
 function count(n: unknown, max = 1e9) {
@@ -66,10 +67,12 @@ function mergeDay(prev: Daily | undefined, value: unknown, sync: boolean): Daily
     if (id !== 'base' && !/^[a-f0-9-]{36}$/.test(id)) throw Error('Invalid counter')
     parts[id] = totals(v)
   }
-  if (!parts.base || JSON.stringify(sum(parts)) !== JSON.stringify(d)) throw Error('Inconsistent totals')
+  if (!parts.base || JSON.stringify(sum(parts)) !== JSON.stringify(d))
+    throw Error('Inconsistent totals')
   if (!prev) return { ...d, parts }
   if (!sync) return mergeDay(prev, d, false)
-  for (const [id, v] of Object.entries(prev.parts || { base: prev })) parts[id] = highest(parts[id], v)
+  for (const [id, v] of Object.entries(prev.parts || { base: prev }))
+    parts[id] = highest(parts[id], v)
   return { ...sum(parts), parts }
 }
 
@@ -103,7 +106,8 @@ export function mergeProgress(
   }
   const days = { ...current.days }
   for (const [day, value] of Object.entries(record(raw.days))) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day))) throw Error('Invalid day')
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day)))
+      throw Error('Invalid day')
     days[day] = mergeDay(days[day], value, sync)
   }
   const resume = c.units.findIndex((u) => u.key === raw.current)
@@ -125,6 +129,40 @@ export function mergeProgress(
       }
   }
   const changes: Partial<Progress> = {}
+  if (raw.activities) {
+    const activities = { ...current.activities }
+    for (const [key, value] of Object.entries(record(raw.activities))) {
+      if (!activityIds.has(key)) throw Error('Unknown activity')
+      const entry = record(value)
+      const at = count(entry.at, 8640000000000000)
+      if (at <= (activities[key]?.at ?? 0)) continue
+      if (!entry.spot) {
+        activities[key] = { at }
+        continue
+      }
+      const b = record(entry.spot)
+      const index = count(b.index, 10000)
+      if (
+        !Array.isArray(b.missed) ||
+        b.missed.length > index + 1 ||
+        (b.turned !== undefined && typeof b.turned !== 'boolean') ||
+        (b.result !== undefined && typeof b.result !== 'boolean')
+      )
+        throw Error('Invalid activity position')
+      activities[key] = {
+        at,
+        spot: {
+          index,
+          missed: b.missed.map((i) => count(i, index)),
+          turned: b.turned,
+          result: b.result,
+          choice: b.choice === undefined ? undefined : count(b.choice, 100),
+          seed: b.seed === undefined ? undefined : count(b.seed, 0xffffffff),
+        },
+      }
+    }
+    changes.activities = activities
+  }
   if (sync) {
     const times = { ...current.bookmarkTimes }
     const bookmarks = new Set(saved)
@@ -142,7 +180,9 @@ export function mergeProgress(
     const prefs = count(raw.preferencesChanged ?? 0, 8640000000000000)
     if (
       prefs > (current.preferencesChanged ?? 0) ||
-      (!current.preferencesChanged && current.name === 'Learner' && !Object.keys(current.days).length)
+      (!current.preferencesChanged &&
+        current.name === 'Learner' &&
+        !Object.keys(current.days).length)
     ) {
       if (
         typeof raw.name !== 'string' ||
@@ -167,7 +207,8 @@ export function mergeProgress(
     const position = count(raw.positionChanged ?? 0, 8640000000000000)
     if (position || current.positionChanged) {
       changes.positionChanged = Math.max(position, current.positionChanged || 0)
-      changes.current = position > (current.positionChanged || 0) ? c.units[resume].key : current.current
+      changes.current =
+        position > (current.positionChanged || 0) ? c.units[resume].key : current.current
     }
   }
   return {

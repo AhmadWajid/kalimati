@@ -56,11 +56,18 @@ export default function Home() {
       window.scrollTo(0, 0)
     }
     change()
+    const back = () => {
+      stopSpeech()
+      session(undefined)
+      show(undefined)
+    }
+    window.addEventListener('popstate', back)
     window.addEventListener('hashchange', change)
     window.speechSynthesis?.getVoices()
     void prepareVoice()
     return () => {
       stopSpeech()
+      window.removeEventListener('popstate', back)
       window.removeEventListener('hashchange', change)
     }
   }, [])
@@ -90,9 +97,10 @@ export default function Home() {
     go('vocabulary' + (q.size ? '/' + q : ''))
   }
   const start = (r: Round) => {
+    // Keep the lesson under the activity so a phone's Back gesture returns to it.
+    if (!history.state?.studyRound) history.pushState({ studyRound: true }, '', location.href)
     session(r)
     show(undefined)
-    window.scrollTo(0, 0)
   }
   const unit = page === 'learn' && c.byKey[id]
   const days = streak(p)
@@ -115,7 +123,12 @@ export default function Home() {
       <header inert={!!round}>
         <div className="bar wrap">
           <a href="#learn" className="brand">
-            <img src={process.env.NEXT_PUBLIC_BASE_PATH + '/mark.svg'} alt="" width="34" height="36" />
+            <img
+              src={process.env.NEXT_PUBLIC_BASE_PATH + '/mark.svg'}
+              alt=""
+              width="34"
+              height="36"
+            />
             Kalimati
           </a>
           <nav>
@@ -164,7 +177,15 @@ export default function Home() {
         )}
         <Credit />
       </main>
-      {round && <Session round={round} close={() => session(undefined)} />}
+      {round && (
+        <Session
+          round={round}
+          close={() => {
+            session(undefined)
+            if (history.state?.studyRound) history.back()
+          }}
+        />
+      )}
       {modal === 'settings' ? (
         <SettingsPanel close={() => show(undefined)} />
       ) : (

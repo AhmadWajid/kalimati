@@ -3,6 +3,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   activities,
+  saveSpot,
+  savedSpot,
+  packDeck,
+  restoreDeck,
   completeActivity,
   practicePool,
   catalogue,
@@ -66,11 +70,10 @@ test('due items precede new ones, then future reviews, without changing course o
   const forgotten = schedule(undefined, 'again', now - 600000)
   const known = schedule(undefined, 'good', now)
   const list = [a, b, d]
-  assert.deepEqual(studyOrder(list, { ...initial, memory: { [a.id]: known, [d.id]: forgotten } }, now), [
-    d,
-    b,
-    a,
-  ])
+  assert.deepEqual(
+    studyOrder(list, { ...initial, memory: { [a.id]: known, [d.id]: forgotten } }, now),
+    [d, b, a],
+  )
   assert.deepEqual(list, [a, b, d])
   assert.equal(forgotten.again, true)
   assert.equal(schedule(forgotten, 'easy', now).again, false)
@@ -153,7 +156,9 @@ test('invalid course records cannot overwrite a profile', () => {
     { memory: { invalid: {} } },
     { days: { '2026-12-31': { xp: -1, studied: 3, correct: 4 } } },
   ])
-    assert.throws(() => mergeProgress(c, initial, backup({ ...initial, ...change }), validActivities))
+    assert.throws(() =>
+      mergeProgress(c, initial, backup({ ...initial, ...change }), validActivities),
+    )
   assert.equal(backup(initial), before)
 })
 test('ten-sentence units resume on the sixth sentence after the first group', () => {
@@ -174,7 +179,10 @@ test('lesson notes surface first while existing lesson and alphabet IDs remain s
     assert.equal(completeActivity(c, p, notes.lesson, 200), p)
   }
   assert.equal(nextUp(c.byKey.b1l01, initial).lesson, 'b1l01:3')
-  assert.equal(nextUp(c.byKey.b1l01, { ...initial, done: ['b1l01:0', 'b1l01:3'] }).title, 'New words 2')
+  assert.equal(
+    nextUp(c.byKey.b1l01, { ...initial, done: ['b1l01:0', 'b1l01:3'] }).title,
+    'New words 2',
+  )
 })
 test('finishing notes last advances the completed lesson once', () => {
   const u = c.byKey.b1l06
@@ -202,4 +210,59 @@ test('review distractors respect both learned words and the inclusive lesson bou
     assert.deepEqual(practicePool(group, [a], scope, p), [a, b])
   }
   assert.deepEqual(practicePool('All', [a], scope, p), [a, b, ...rest])
+})
+
+test('lesson checkpoints resume independently and clear on restart or completion', () => {
+  const unit = c.byKey.b1l08
+  const rounds = activities(unit)
+  const a = rounds.find((r) => r.title === 'New words 2')
+  const b = rounds.find((r) => r.title === 'Sentences 2')
+  const one = saveSpot(initial, a.lesson, { index: 1, missed: [] }, 100)
+  const two = saveSpot(one, b.lesson, { index: 2, missed: [1], turned: true }, 200)
+  assert.equal(nextUp(unit, two).lesson, b.lesson)
+  assert.equal(two.current, unit.key)
+  assert.deepEqual(two.done, [])
+  const reset = saveSpot(two, b.lesson, undefined, 300)
+  assert.equal(nextUp(unit, reset).lesson, a.lesson)
+  const finished = completeActivity(c, reset, a.lesson, 400)
+  assert.deepEqual(finished.done, [a.lesson])
+  for (const sync of [true, false]) {
+    const merged = mergeProgress(c, finished, backup(two), validActivities, sync)
+    assert.equal(savedSpot(merged, a), undefined)
+    assert.equal(savedSpot(merged, b), undefined)
+    const restored = mergeProgress(c, initial, backup(two), validActivities, sync)
+    assert.equal(savedSpot(restored, b).turned, true)
+    assert.equal(savedSpot(restored, a).index, 1)
+  }
+})
+
+test('a restored review retains feedback and rejects invalid item references', () => {
+  const r = activities(c.byKey.b1l08).find((r) => r.drills)
+  const spot = { index: 3, missed: [0, 3], result: false, choice: 2, seed: 424242 }
+  const p = saveSpot(initial, r.lesson, spot, 100)
+  const restored = mergeProgress(c, initial, backup(p), validActivities, true)
+  assert.equal(savedSpot(restored, r).result, false)
+  assert.equal(savedSpot(restored, r).choice, 2)
+  assert.deepEqual(restored.days, initial.days)
+  const bad = saveSpot(p, r.lesson, { ...spot, missed: [4] }, 105)
+  assert.throws(() => mergeProgress(c, initial, backup(bad), validActivities))
+  assert.equal(savedSpot(saveSpot(p, r.lesson, { ...spot, index: 100 }, 110), r), undefined)
+})
+
+test('local practice restores the original deck, answer pool and remaining cards', () => {
+  const items = [c.words[8], c.words[3], c.words[5]]
+  const deck = packDeck({
+    title: 'Practice',
+    mode: 'quiz',
+    items,
+    remaining: [c.words[6]],
+    answerPool: c.words.slice(0, 10),
+  })
+  const practice = { deck, spot: { index: 1, missed: [] } }
+  assert.deepEqual(packDeck(restoreDeck(c, practice)), deck)
+  assert.equal(JSON.parse(backup({ ...initial, practice })).progress.practice, undefined)
+  assert.equal(
+    restoreDeck(c, { ...practice, deck: { ...deck, items: ['missing', 'bad'] } }),
+    undefined,
+  )
 })

@@ -27,7 +27,7 @@ The local server serves the course to anyone who can reach it. Keep that server 
 - **Progress** tracks activity, XP, recall, and course completion. Settings let you change your name, daily target, appearance, playback, and vowel marks.
 - Space reveals a flashcard. Keys 1 through 4 rate recall or choose a quiz option. Escape exits a session. Again schedules a review in five minutes and Hard in thirty minutes. Good and Easy increase the interval. Due cards come before new cards in the default order.
 
-State is stored in browser local storage, separate from the original app. Individual answers are saved as you go. Finishing a round earns XP. Google Drive sync is optional.
+State is stored in browser local storage, separate from the original app. Each lesson activity remembers its own place. Use Back or × to leave, then choose Resume or Start over on the activity. Notes reopen at the last page. Lesson positions travel with backups and Drive sync. Starting over retains earned XP, past answers and completion history. The latest untimed practice deck is available in Practice and Vocabulary on this device only. Speed rounds start fresh. Finishing a round earns XP. Google Drive sync is optional.
 
 ## Arabic pronunciation
 
