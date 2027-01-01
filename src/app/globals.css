@@ -1615,8 +1615,8 @@ body:has(.study) {
 .welcome .drive-panel .primary {
   width: 100%;
 }
-.welcome label.secondary {
-  cursor: pointer;
+.welcome .open-device {
+  width: 100%;
 }
 .avatar.attention {
   position: relative;

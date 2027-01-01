@@ -37,6 +37,7 @@ export function useCloud(
   storage: boolean,
 ) {
   const course = useRef('')
+  const deviceInput = useRef<HTMLInputElement>(null)
   const [loaded, finish] = useState(false)
   const [ready, enable] = useState(false)
   const [account, identify] = useState<Account>()
@@ -213,9 +214,9 @@ export function useCloud(
                 ? 'Reconnect Google'
                 : 'Google Drive')
   const panel = (
-    <section className="drive-panel">
+    <section className="drive-panel" aria-label="Private backups">
       <div className="row spread">
-        <strong className="row">
+        <strong className="row" role="status">
           {session && !pending ? <CloudCheck size={20} /> : <Cloud size={20} />}
           {status}
         </strong>
@@ -318,20 +319,37 @@ export function useCloud(
           </p>
         </div>
         {panel}
-        <label className="secondary">
+        <button
+          type="button"
+          className="secondary open-device"
+          disabled={!!busy}
+          onClick={() => deviceInput.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => {
+            e.preventDefault()
+            if (!busy) void openFile(e.dataTransfer.files[0])
+          }}
+          onPaste={(e) => {
+            if (e.clipboardData.files.length && !busy) {
+              e.preventDefault()
+              void openFile(e.clipboardData.files[0])
+            }
+          }}
+        >
           <Upload size={17} />
           Open a device or course file
-          <input
-            type="file"
-            accept=".json,application/json"
-            hidden
-            onChange={(e) => {
-              void openFile(e.target.files?.[0])
-              e.target.value = ''
-            }}
-          />
-        </label>
-        <p>Files open in this browser. Only connect on a device you trust.</p>
+        </button>
+        <input
+          ref={deviceInput}
+          type="file"
+          accept=".json,application/json"
+          hidden
+          onChange={(e) => {
+            void openFile(e.target.files?.[0])
+            e.target.value = ''
+          }}
+        />
+        <p>You can also drop a file onto the button. Files open locally in this browser.</p>
         <Credit />
       </article>
     </main>
