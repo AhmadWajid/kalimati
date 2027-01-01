@@ -1,0 +1,54 @@
+# ArabicHub study site
+
+A personal Next.js and React study site for English-speaking Arabic learners. Study locally or publish the static interface on GitHub Pages. The site runs without a hosted database.
+
+## Run locally
+
+Use Node.js 22.22 or newer. Run `npm ci`, then `npm run dev` and visit [ArabicHub](http://127.0.0.1:3140). Keep using that address to see the same local progress. The server listens on the loopback interface.
+
+For a production build, run `npm run build` and then `npm start` with the development server stopped. Both use port 3140. Run `npm test` for the course and review tests and `npm run typecheck` for TypeScript.
+
+## Course source
+
+The preparation script reads the schema 2 course from the installed ArabicHub 11.0.0 bundle under `/Applications/Runner.app`. It copies just the English course data to the ignored file `public/course.json`. A prepared copy can run without launching Runner. To specify another compatible file, use `ARABIC_COURSE=/path/to/course.json npm run dev`.
+
+The local server serves the course to anyone who can reach it. Keep that server on loopback. No redistribution license for the course was verified. The Pages build omits the course and every learner supplies a private copy. Publish only the pages-dist directory. Fonts are bundled through Fontsource. The header illustration is original to this project.
+
+## Studying
+
+- **Learn** opens at Stage 1, Lesson 1. Use Alphabet for introductory letters. Select any group and lesson to see activities and notes. Completed activities are remembered.
+- **Vocabulary** searches Arabic, English, and available transliterations and alternate translations. Choose a stage or lesson, filter out phrases with Single words only, or bookmark entries to build a personal deck. Study words uses the current results across all pages.
+- **Study through** sets the last lesson to include in word sessions and vocabulary practice. Choose All stages to include previous stages, or pick a stage to stay within it. Studied words only uses words already rated or answered here. No limit clears the cutoff. The setting persists across visits and leaves sentence and grammar study unchanged.
+- **Practice** includes listening, typing, timed questions, grammar, flashcards, sentence review, and an alphabet chart. Arabic speech depends on the voices available to your browser.
+- **Progress** tracks activity, XP, recall, and course completion. Settings let you change your name, daily target, appearance, playback, and vowel marks.
+- Space reveals a flashcard. Keys 1 through 4 rate recall or choose a quiz option. Escape exits a session. Again schedules a review in five minutes and Hard in thirty minutes. Good and Easy increase the interval. Due cards come before new cards in the default order.
+
+State is stored in browser local storage, separate from the original app. Individual answers are saved as you go. Finishing a round earns XP. Google Drive sync is optional.
+
+## Progress transfers
+
+Use **Progress → Export** to save a private JSON backup. **Progress → Import** previews a merge before writing anything. It combines completed activities and bookmarks, keeps the more recent review for each item, and uses the larger count for overlapping daily totals to prevent double counting. Local settings stay in place. The browser keeps the previous state under `arabichub.study.v1.beforeImport`. Imports are one-time snapshots. Other browsers and devices have independent storage.
+
+For a compatible single-learner ArabicHub 11 backup restored by the official app, the converter reads a private copy of `arabichub_progress.db` using read-only SQLite. Use Node 22.22 or later and the sqlite3 CLI. Keep the copy and the JSON outside the project. Run `node --experimental-strip-types scripts/convert-ipad.mjs /path/to/copy.db /private/path/to/new-file.json` and select the resulting JSON in Import. The converter expects the observed course layout and stops on unmatched cards or activities. It reads only learning records. It does not import accounts, class data, or sign-in details.
+
+Native review days map to local calendar days. The site uses the imported levels and due dates as a starting point and applies its own scheduling rules to subsequent reviews. Difficult words are approximated using low-strength cards with recorded misses. Native badges and perfect-lesson totals appear in the iPad summary. Website accuracy and review counts only include answers submitted on the website.
+
+## Moving to a new device
+
+On the original browser, open **Progress → Download private device file**. On a fresh hosted site choose **Open a device or course file** and select that JSON file. It includes lessons, learning history and preferences, so keep it private. The regular Export button saves only progress. A compatible course file alone also works for a fresh start.
+
+## Google Drive
+
+On the device with your existing progress, open **Progress → Continue with Google**. Confirm the account, select **Include my course for other devices** if desired, then press **Connect & sync**. Wait for **Saved to Drive** before leaving the page. Sign in with that same account on the second device.
+
+The first sync merges both histories. While connected, changes upload automatically. Use **Sync now** to pull changes from another browser. Reconnect after a reload or when Google’s short-lived token expires. Offline edits remain in the browser until the next sync. Use one study tab at a time. Disconnect ends the connection in this tab and retains the local profile. Use a separate browser profile for another learner.
+
+Google supplies a verified email and account identifier. The site keeps the access token in memory and stores the account identifier locally to prevent accidental merges across accounts. Each browser writes a separate progress snapshot in the website’s [private Drive application folder](https://developers.google.com/workspace/drive/api/guides/appdata). The optional course is stored separately. Only the website’s own Google project can read these files. The original mobile app uses a different Google project. To revoke access, use [Google account connections](https://myaccount.google.com/connections). To remove local copies, clear site data after backing up.
+
+## Hosting and Google configuration
+
+1. In a Google Cloud project enable the Google Drive API, set up Google Auth Platform branding and audience, and add the learners as test users while in testing. Add the scopes `openid`, `email` and `https://www.googleapis.com/auth/drive.appdata`.
+2. Create a [web application OAuth client](https://developers.google.com/identity/oauth2/web/guides/get-google-api-clientid). Register the JavaScript origins `http://127.0.0.1:3140` and the actual HTTPS host, without a repository path. Use a domain where you trust every hosted project, since browser storage and OAuth origins are shared across paths.
+3. Set `NEXT_PUBLIC_GOOGLE_CLIENT_ID` in the ignored `.env.local` for local use and set the GitHub Actions repository variable `GOOGLE_CLIENT_ID` to the same public client ID. Restart the dev server after changes. Never provide a client secret. The site uses [Google's browser token flow](https://developers.google.com/identity/oauth2/web/guides/use-token-model).
+4. For Pages, select GitHub Actions as the Pages source, set the repository variable `PAGES_ENABLED` to `true` and run **Publish ArabicHub**. Future pushes to main deploy automatically. Run the workflow again after changing the client ID. `npm run build:pages` builds a static preview for `/arabichub` by default. Use `PAGES_PATH` to override the base path.
+5. CI runs type checks and the sync tests using synthetic data. Run the full study suite locally with a compatible course.

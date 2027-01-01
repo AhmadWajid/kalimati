@@ -1,0 +1,15 @@
+node_modules/
+.next/
+public/course.json
+*.tsbuildinfo
+next-env.d.ts
+.env*
+.DS_Store
+
+# Private learner transfers
+*.db
+*.db-*
+arabichub-progress-*.json
+out/
+pages-dist/
+arabichub-device*.json
