@@ -298,7 +298,8 @@ export function activities(u: Unit): Round[] {
       items: u.sentences.slice(i, i + sentenceStep),
     })
   if (u.drills.length) add({ title: 'Unit review', mode: 'grammar', drills: u.drills, items: [] })
-  return rounds
+  // Assign the historical IDs first so moving notes cannot relabel existing progress.
+  return rounds.sort((a, b) => Number(!!b.notes) - Number(!!a.notes))
 }
 export const sizeOf = (r: Round) => r.notes?.length || r.drills?.length || r.items.length
 export function nextUp(u: Unit, p: Progress) {
@@ -315,4 +316,21 @@ export function stats(words: Item[], p: Progress) {
     weak: seen.filter((w) => p.memory[w.id].again),
     mastered: seen.filter((w) => p.memory[w.id].level >= 5),
   }
+}
+
+export function completeActivity(c: Catalogue, p: Progress, lesson: string, now: number) {
+  if (p.done.includes(lesson)) return p
+  const done = [...p.done, lesson]
+  const id = lesson.split(':')[0]
+  const i = c.units.findIndex((u) => u.key === id)
+  if (i < 0) return p
+  if (!activities(c.units[i]).every((r) => done.includes(r.lesson!))) return { ...p, done }
+  return { ...p, done, current: c.units[i + 1]?.key || id, positionChanged: now }
+}
+
+// A tiny review deck can borrow distractors, but only from within its study limit.
+export function practicePool(group: string, selected: Item[], scoped: Item[], p: Progress) {
+  const reviewed = ['Studied', 'Difficult', 'Due', 'Mastered'].includes(group)
+  if ((reviewed || group === 'Saved') && selected.length >= 2) return selected
+  return reviewed ? scoped.filter((w) => p.memory[w.id]) : scoped
 }

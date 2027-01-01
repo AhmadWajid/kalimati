@@ -3,7 +3,6 @@ import {
   ArrowLeft,
   ArrowRight,
   BookOpen,
-  BookOpenText,
   Check,
   ChevronRight,
   Layers,
@@ -15,10 +14,21 @@ import {
   CheckCircle2,
   Headphones,
   MessagesSquare,
-  NotebookPen,
   ListChecks,
 } from 'lucide-react'
-import { strip, activities, doneCount, nextUp, dateKey, dayOffset, sizeOf, type Unit } from '@/lib/study'
+import { Notes } from './Notes'
+import {
+  credit,
+  completeActivity,
+  strip,
+  activities,
+  doneCount,
+  nextUp,
+  dateKey,
+  dayOffset,
+  sizeOf,
+  type Unit,
+} from '@/lib/study'
 import { Arabic, Audio, Save, Select, useStudy } from './shared'
 
 export function DailyGoal() {
@@ -109,8 +119,10 @@ export function Learn() {
   const selected = c.units.filter((u) => u.stage === stage && u.section === section)
   const u = selected.includes(current) ? current : selected[0]
   const begin = () => {
+    const next = nextUp(u, p)
+    if (next.notes) return open(u.key)
     set((x) => ({ ...x, positionChanged: Date.now(), current: u.key }))
-    start(nextUp(u, p))
+    start(next)
   }
   return (
     <>
@@ -125,7 +137,11 @@ export function Learn() {
         <p>{s.subtitle}.</p>
         <div className="actions row">
           <button className="primary" onClick={begin}>
-            {doneCount(u, p) ? 'Continue learning' : 'Start lesson'}
+            {nextUp(u, p).notes
+              ? 'Read lesson notes'
+              : doneCount(u, p)
+                ? 'Continue learning'
+                : 'Start lesson'}
             <ArrowRight size={18} />
           </button>
           <button className="secondary" onClick={() => vocab({ stage })}>
@@ -196,7 +212,13 @@ export function Learn() {
                         ? unit.words.length + ' words'
                         : unit.alphabet.length + ' letters'}
                       <i />
-                      {total} activities
+                      {unit.notes.length > 0 && (
+                        <>
+                          {unit.notes.length} notes
+                          <i />
+                        </>
+                      )}
+                      {total - Number(!!unit.notes.length)} activities
                     </span>
                   </span>
                   {complete ? (
@@ -236,86 +258,135 @@ export function Learn() {
   )
 }
 export function UnitView({ u }: { u: Unit }) {
-  const { go, start, p, vocab } = useStudy(),
-    steps = activities(u),
-    count = doneCount(u, p)
+  const { go, start, p, vocab, set, c, toast } = useStudy()
+  const [index, move] = useState(0)
+  const steps = activities(u)
+  const reading = steps.find((r) => r.notes)
+  const tasks = steps.filter((r) => !r.notes)
+  const read = !!reading && p.done.includes(reading.lesson!)
+  const count = tasks.filter((r) => p.done.includes(r.lesson!)).length
+  const next = tasks.find((r) => !p.done.includes(r.lesson!)) || tasks[0]
+  const [number, name] = u.title.split(' · ')
+  function finish() {
+    if (reading && !read) {
+      const now = Date.now()
+      set((s) =>
+        s.done.includes(reading.lesson!) ? s : credit(completeActivity(c, s, reading.lesson!, now), 10),
+      )
+      toast('Notes complete · +10 XP')
+    }
+    document.getElementById('activities')?.scrollIntoView({ block: 'start' })
+  }
   return (
-    <div className="narrow">
-      <button className="row text" onClick={() => go('learn')}>
-        <ArrowLeft size={17} />
-        Learning path
-      </button>
-      <div className="titleblock">
-        <div className="eyebrow">Stage {u.stage}</div>
-        <h1>{u.title}</h1>
-        <p>{u.topic}</p>
-      </div>
-      <div className="actions row">
-        <button className="primary" onClick={() => start(nextUp(u, p))}>
-          {count === steps.length ? 'Review' : count ? 'Continue' : 'Start lesson'}
-          <ArrowRight size={17} />
+    <div className="lesson-view">
+      <div className="lesson-tools row spread">
+        <button className="row text" onClick={() => go('learn')}>
+          <ArrowLeft size={16} /> Learning path
         </button>
-        {!!u.words.length && (
-          <button className="secondary" onClick={() => vocab({ unit: u.key, stage: u.stage })}>
-            <Layers size={17} />
-            Study vocabulary
+        {next && (
+          <button className="secondary" onClick={() => start(next)}>
+            <Play size={15} fill="currentColor" />
+            {count === tasks.length
+              ? 'Review activities'
+              : count
+                ? 'Continue practice'
+                : 'Start practice'}
           </button>
         )}
       </div>
-      <div className="sectiontitle row spread">
-        <h2>Activities</h2>
-        <p>
-          {count} of {steps.length} complete
-        </p>
+      <div className="titleblock row spread">
+        <div>
+          <div className="eyebrow">
+            Stage {u.stage} · {name ? number : 'Alphabet'}
+          </div>
+          <h1>{name || number}</h1>
+          <p>{u.topic}</p>
+        </div>
       </div>
-      <section className="card rows">
-        {steps.map((r) => {
-          const Icon =
-            r.mode === 'grammar'
-              ? ListChecks
-              : r.notes
-                ? NotebookPen
-                : r.mode === 'listen'
-                  ? Headphones
-                  : r.items[0]?.kind === 'sentence'
-                    ? MessagesSquare
-                    : BookOpen
-          return (
-            <button key={r.lesson} onClick={() => start(r)} className="listrow">
-              <span className="square">
-                {p.done.includes(r.lesson!) ? <Check /> : <Icon size={21} />}
-              </span>
-              <span className="grow">
-                <strong>{r.title}</strong>
-                <span className="meta">
-                  {r.notes
-                    ? 'Read the rules and examples'
-                    : r.drills
-                      ? sizeOf(r) + ' questions'
-                      : r.items.map((w) => w.english).join(' · ')}
-                </span>
-              </span>
-              <ChevronRight size={18} />
+      <div className="lesson-grid">
+        {reading && (
+          <div className="lesson-reader">
+            <Notes
+              notes={u.notes}
+              index={index}
+              read={read}
+              move={(i) => {
+                move(i)
+                const el = document.querySelector('.lesson-reader')
+                if (el && el.getBoundingClientRect().top < 65) el.scrollIntoView({ block: 'start' })
+              }}
+              finish={finish}
+            />
+            {u.notes.length > 1 && (
+              <details className="note-index">
+                <summary>All {u.notes.length} notes in this lesson</summary>
+                {u.notes.map((n, i) => (
+                  <button
+                    className="row"
+                    key={n.id}
+                    aria-current={index === i ? 'step' : undefined}
+                    onClick={() => {
+                      move(i)
+                      document.querySelector('.lesson-reader')?.scrollIntoView({ block: 'start' })
+                    }}
+                  >
+                    {i + 1}. {n.title}
+                  </button>
+                ))}
+              </details>
+            )}
+          </div>
+        )}
+        <div id="activities">
+          <div className="row spread activity-heading">
+            <h2>Activities</h2>
+            <p>
+              {count} of {tasks.length} complete
+            </p>
+          </div>
+          <section className="card rows">
+            {tasks.map((r) => {
+              const Icon =
+                r.mode === 'grammar'
+                  ? ListChecks
+                  : r.mode === 'listen'
+                    ? Headphones
+                    : r.items[0]?.kind === 'sentence'
+                      ? MessagesSquare
+                      : BookOpen
+              const done = p.done.includes(r.lesson!)
+              return (
+                <button
+                  key={r.lesson}
+                  onClick={() => start(r)}
+                  className={'listrow' + (!done && r === next ? ' upcoming' : '')}
+                >
+                  <span className="square">
+                    {done ? <Check aria-label="Complete" /> : <Icon size={20} />}
+                  </span>
+                  <span className="grow">
+                    <strong>{r.title}</strong>
+                    <span className="meta">
+                      {r.drills ? sizeOf(r) + ' questions' : r.items.map((w) => w.english).join(' · ')}
+                    </span>
+                  </span>
+                  {r === next && !done ? (
+                    <Play size={16} fill="currentColor" />
+                  ) : (
+                    <ChevronRight size={17} />
+                  )}
+                </button>
+              )
+            })}
+          </section>
+          {!!u.words.length && (
+            <button className="secondary wide" onClick={() => vocab({ unit: u.key, stage: u.stage })}>
+              <Layers size={17} />
+              Study {u.words.length} words
             </button>
-          )
-        })}
-      </section>
-      <h2 className="sectiontitle row">
-        <BookOpenText size={21} />
-        Unit notes
-      </h2>
-      {u.notes.map((n) => (
-        <details key={n.id} className="card">
-          <summary>{n.title}</summary>
-          <p>{n.body}</p>
-          {n.examples?.map((ex) => (
-            <div key={ex.id} className="sample">
-              <Arabic text={ex.arabic} />
-              <p>{ex.english}</p>
-            </div>
-          ))}
-        </details>
-      ))}
+          )}
+        </div>
+      </div>
     </div>
   )
 }

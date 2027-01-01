@@ -1,6 +1,7 @@
 import '@fontsource-variable/inter'
 import '@fontsource-variable/noto-naskh-arabic'
 import './globals.css'
+import './study.css'
 export const metadata = {
   title: 'Kalimati · Learn Arabic',
   description: 'Study Arabic, build your vocabulary, and review at your own pace.',

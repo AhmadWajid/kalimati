@@ -3,6 +3,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import {
   activities,
+  completeActivity,
+  practicePool,
   catalogue,
   initial,
   isCorrect,
@@ -80,7 +82,7 @@ test('completion advances the selected unit and credits each active day once', (
   const p = credit(
     {
       ...initial,
-      done: [nextUp(u, initial).lesson],
+      done: [nextUp(u, initial).lesson, 'b1l01:0'],
       days: { [dateKey(dayOffset(-1))]: { xp: 10, studied: 5, correct: 5 } },
     },
     10,
@@ -160,4 +162,44 @@ test('ten-sentence units resume on the sixth sentence after the first group', ()
   const next = nextUp(u, { ...initial, done: steps.slice(0, 4).map((a) => a.lesson) })
   assert.equal(next.title, 'Sentences 2')
   assert.deepEqual(next.items, u.sentences.slice(5))
+})
+
+test('lesson notes surface first while existing lesson and alphabet IDs remain stable', () => {
+  for (const u of c.units) {
+    const notes = nextUp(u, initial)
+    assert.equal(notes.mode, 'read')
+    assert.deepEqual(notes.notes, u.notes)
+    const p = completeActivity(c, initial, notes.lesson, 100)
+    assert.equal(nextUp(u, p).lesson, u.key + ':0')
+    assert.equal(completeActivity(c, p, notes.lesson, 200), p)
+  }
+  assert.equal(nextUp(c.byKey.b1l01, initial).lesson, 'b1l01:3')
+  assert.equal(nextUp(c.byKey.b1l01, { ...initial, done: ['b1l01:0', 'b1l01:3'] }).title, 'New words 2')
+})
+test('finishing notes last advances the completed lesson once', () => {
+  const u = c.byKey.b1l06
+  const [notes, ...tasks] = activities(u)
+  const p = completeActivity(
+    c,
+    { ...initial, current: u.key, done: tasks.map((r) => r.lesson) },
+    notes.lesson,
+    300,
+  )
+  assert.equal(p.current, 'b1l07')
+  assert.equal(p.positionChanged, 300)
+  assert.equal(completeActivity(c, p, notes.lesson, 301), p)
+})
+test('review distractors respect both learned words and the inclusive lesson boundary', () => {
+  const [a, b, ...rest] = c.byKey.b1l01.words
+  const later = c.byKey.b1l02.words[0]
+  const p = {
+    ...initial,
+    vocabThrough: 'b1l01',
+    memory: Object.fromEntries([a, b, later].map((w) => [w.id, schedule(undefined, 'good')])),
+  }
+  const scope = vocabularyPool(c, p)
+  for (const group of ['Due', 'Difficult', 'Mastered', 'Studied']) {
+    assert.deepEqual(practicePool(group, [a], scope, p), [a, b])
+  }
+  assert.deepEqual(practicePool('All', [a], scope, p), [a, b, ...rest])
 })

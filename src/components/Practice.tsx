@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import {
   Brain,
-  Headphones,
-  PenLine,
-  Timer,
-  Layers,
-  MessagesSquare,
+  Clock3,
+  Bookmark,
+  Star,
   NotebookPen,
   ChevronRight,
   ArrowRight,
@@ -15,106 +13,157 @@ import {
   CheckCircle,
   ChartColumn,
 } from 'lucide-react'
-import { stats, shuffle, vocabularyPool, streak, activities, doneCount, type Mode } from '@/lib/study'
+import {
+  stats,
+  practicePool,
+  studyOrder,
+  shuffle,
+  vocabularyPool,
+  streak,
+  activities,
+  doneCount,
+  type Item,
+} from '@/lib/study'
 import { Arabic, Audio, Select, useStudy, fmt } from './shared'
 import { Transfer } from './Transfer'
 import { DailyGoal } from './Learn'
-import { Configure, StudyThrough } from './Library'
+import { StudySetup, StudyThrough } from './StudySetup'
 
 export function Practice() {
-  const { c, p, start, vocab, detail } = useStudy()
-  const [stage, change] = useState(0),
-    [mode, choose] = useState<Mode>()
-  const units = c.units.filter((u) => !stage || u.stage === stage),
-    words = vocabularyPool(c, p).filter((w) => !stage || w.stage === stage)
-  const { due, weak, seen } = stats(words, p)
-  const learn = words.filter((w) => !p.memory[w.id]),
-    plan = [...due, ...learn, ...seen.filter((w) => !due.includes(w))].slice(0, 20)
-  const modes = [
-    [
-      Brain,
-      'Difficult words',
-      weak.length + ' to revisit',
-      () => start({ title: 'Difficult words', items: weak, mode: 'cards' }),
-      !weak.length,
-    ],
-    [Headphones, 'Listening', 'Hear Arabic and pick the meaning', () => choose('listen')],
-    [PenLine, 'Typed recall', 'Translate from memory', () => choose('write')],
-    [
-      Timer,
-      'Speed round',
-      '60 seconds · Best ' + p.bestSpeed,
-      () =>
-        start({
-          title: 'Speed round',
-          mode: 'quiz',
-          items: shuffle(words).slice(0, 100),
-          answerPool: words,
-          timed: true,
-        }),
-      words.length < 2,
-    ],
-    [Layers, 'Flashcards', 'Choose a lesson or mix words', () => vocab({ stage })],
-    [MessagesSquare, 'Sentences', 'Translate full sentences', () => vocab({ stage, sentences: true })],
-    [
-      NotebookPen,
-      'Grammar blitz',
-      '15 mixed questions',
-      () =>
-        start({
-          title: 'Grammar blitz',
-          mode: 'grammar',
-          items: [],
-          drills: shuffle(units.flatMap((u) => u.drills)).slice(0, 15),
-        }),
-    ],
-    [BookOpen, 'Quick test', 'Multiple choice vocabulary', () => choose('quiz')],
-  ] as const
+  const { c, p, start, detail } = useStudy()
+  const [stage, change] = useState(0)
+  const [deck, pick] = useState('All')
+  const [sentences, switchTo] = useState(false)
+  const units = c.units.filter((u) => !stage || u.stage === stage)
+  const items = (sentences ? c.sentences : vocabularyPool(c, p)).filter(
+    (w) => !stage || w.stage === stage,
+  )
+  const { due, weak, seen } = stats(items, p)
+  const saved = new Set(p.saved)
+  const choices: Record<string, Item[]> = {
+    All: items,
+    Studied: seen,
+    Due: due,
+    Difficult: weak,
+    Saved: items.filter((w) => saved.has(w.id)),
+  }
+  const list = choices[deck]
+  const drills = units.flatMap((u) => u.drills)
+  const empty: Record<string, string> = {
+    All: 'No words here yet. Change the stage or lesson limit.',
+    Studied: 'Study some cards first, or choose All.',
+    Due: 'You’re caught up. Try Studied to revisit earlier cards.',
+    Difficult: 'No difficult items yet. Cards rated Hard or Again appear here.',
+    Saved: 'Tap the bookmark in Vocabulary to add items here.',
+  }
+  const noun = sentences ? 'sentences' : 'words'
   return (
-    <div className="narrow">
-      <div className="row spread titleblock">
-        <h1>Practice</h1>
-        <Select label="Stage" value={stage} change={(v) => change(+v)}>
-          <option value={0}>All stages</option>
-          {c.stages.map((s) => (
-            <option key={s.number} value={s.number}>
-              Stage {s.number}
-            </option>
-          ))}
-        </Select>
-      </div>
-      <div className="limits row spread">
-        <StudyThrough />
-        <span>{fmt(words.length)} vocabulary entries</span>
-      </div>
-      <section className="card review row spread">
+    <div className="study-page practice-page">
+      <div className="page-heading">
         <div>
-          <h2>Smart review</h2>
-          <p>
-            {due.length} due · {plan.filter((w) => !p.memory[w.id]).length} new words
-          </p>
+          <h1>Practice</h1>
+          <p>Choose what to review and how to answer.</p>
         </div>
-        <button
-          className="primary"
-          disabled={!plan.length}
-          onClick={() => start({ mode: 'cards', items: plan, title: 'Smart review' })}
-        >
-          Review {plan.length} <ArrowRight size={17} />
-        </button>
-      </section>
+        <div className="segmented" role="group" aria-label="Practice material">
+          {['Words', 'Sentences'].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={sentences === !!i}
+              onClick={() => {
+                if (sentences === !!i) return
+                switchTo(!!i)
+                pick('All')
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      {!sentences && <StudyThrough onChange={() => change(0)} />}
+      <div className="practice-grid">
+        <section className="card practice-deck">
+          <div className="row spread">
+            <h2>What to study</h2>
+          </div>
+          <Select label="Stage" value={stage} change={(v) => change(+v)}>
+            <option value={0}>All stages</option>
+            {c.stages.map((s) => (
+              <option value={s.number} key={s.number}>
+                Stage {s.number}
+              </option>
+            ))}
+          </Select>
+          <div className="deck-buttons" role="group" aria-label="Study group">
+            {Object.entries(choices).map(([label, group], i) => {
+              const Icon = [BookOpen, Brain, Clock3, Star, Bookmark][i]
+              return (
+                <button key={label} aria-pressed={label === deck} onClick={() => pick(label)}>
+                  <Icon size={17} />
+                  <span>
+                    {label}
+                    {label === 'All' ? ' ' + noun : ''}
+                  </span>
+                  <small>{fmt(group.length)}</small>
+                </button>
+              )
+            })}
+          </div>
+        </section>
+        <section className="card practice-format">
+          <h2>How to answer</h2>
+          <p>
+            {fmt(list.length)} {noun} available · Typing is optional.
+          </p>
+          <StudySetup
+            items={list}
+            title={deck + ' ' + noun}
+            pool={practicePool(deck, list, items, p)}
+            empty={empty[deck]}
+          />
+        </section>
+      </div>
+      <h2 className="sectiontitle">Quick practice</h2>
       <div className="grid">
-        {modes.map(([Icon, title, desc, action, disabled]) => (
-          <button key={title} className="card listrow" disabled={disabled} onClick={action}>
-            <span className="square">
-              <Icon size={22} />
+        <button
+          className="card listrow"
+          disabled={!items.length}
+          onClick={() =>
+            start({ mode: 'cards', title: 'Smart review', items: studyOrder(items, p).slice(0, 20) })
+          }
+        >
+          <span className="square">
+            <Brain size={22} />
+          </span>
+          <span className="grow">
+            <strong>Smart review</strong>
+            <span className="meta">{Math.min(items.length, 20)} flashcards · Due first</span>
+          </span>
+          <ChevronRight size={17} />
+        </button>
+        <button
+          className="card listrow"
+          disabled={!drills.length}
+          onClick={() =>
+            start({
+              title: 'Grammar blitz',
+              mode: 'grammar',
+              items: [],
+              drills: shuffle(drills).slice(0, 15),
+            })
+          }
+        >
+          <span className="square">
+            <NotebookPen size={22} />
+          </span>
+          <span className="grow">
+            <strong>Grammar blitz</strong>
+            <span className="meta">
+              {Math.min(15, drills.length)} multiple choice · {stage ? 'Stage ' + stage : 'All stages'}
             </span>
-            <span className="grow">
-              <strong>{title}</strong>
-              <span className="meta">{desc}</span>
-            </span>
-            <ChevronRight size={17} />
-          </button>
-        ))}
+          </span>
+          <ChevronRight size={17} />
+        </button>
       </div>
       <div className="sectiontitle row spread">
         <h2>Alphabet chart</h2>
@@ -136,15 +185,6 @@ export function Practice() {
           </div>
         ))}
       </div>
-      {mode && (
-        <Configure
-          title="Practice"
-          items={words}
-          wordPool={words}
-          initialMode={mode}
-          close={() => choose(undefined)}
-        />
-      )}
     </div>
   )
 }

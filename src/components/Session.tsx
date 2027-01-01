@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowRight, Check, RotateCcw, X, CheckCircle2, BookOpen, Timer } from 'lucide-react'
+import { ArrowRight, Check, RotateCcw, X, CheckCircle2, Timer } from 'lucide-react'
 import {
   activities,
+  completeActivity,
   credit,
   isCorrect,
   schedule,
@@ -12,6 +13,7 @@ import {
   type Round,
   type Item,
 } from '@/lib/study'
+import { Notes } from './Notes'
 import { Arabic, Audio, Save, Definition, speak, useStudy } from './shared'
 
 const ratings = [
@@ -98,23 +100,22 @@ function RoundView({
     const interval = setInterval(() => tick(Math.max(0, Math.ceil((deadline - Date.now()) / 1000))), 250)
     return () => clearInterval(interval)
   }, [timed, finished, deadline])
-  const points = lesson ? 10 : mode === 'read' ? 5 : Math.max(1, Math.min(20, count))
-  const earned = timed ? index - missed.length : points
+  const points = lesson
+    ? mode === 'read' && p.done.includes(lesson)
+      ? 0
+      : 10
+    : mode === 'read'
+      ? 5
+      : Math.max(1, Math.min(20, count))
+  const [awarded, award] = useState(0)
+  const earned = timed ? index - missed.length : finished ? awarded : points
   function end(score: number) {
+    award(score)
     finish(true)
+    const now = Date.now()
     set((s) => {
-      const done = lesson && !s.done.includes(lesson) ? [...s.done, lesson] : s.done
-      let current = s.current
-      if (lesson) {
-        const id = lesson.split(':')[0],
-          i = c.units.findIndex((u) => u.key === id)
-        if (activities(c.units[i]).every((r) => done.includes(r.lesson!)))
-          current = c.units[i + 1]?.key || id
-      }
       const updated = {
-        ...s,
-        current,
-        done,
+        ...(lesson ? completeActivity(c, s, lesson, now) : s),
         bestSpeed: timed ? Math.max(s.bestSpeed, score) : s.bestSpeed,
       }
       return score ? credit(updated, score) : updated
@@ -160,7 +161,11 @@ function RoundView({
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.altKey || e.metaKey || e.ctrlKey || e.repeat) return
-      if ((e.target as HTMLElement).tagName === 'BUTTON' && e.key === 'Enter' && result === undefined)
+      if (
+        (e.target as HTMLElement).tagName === 'BUTTON' &&
+        (e.key === 'Enter' || (note && e.key === ' ')) &&
+        result === undefined
+      )
         return
       if (e.key === 'Escape') {
         close()
@@ -181,8 +186,9 @@ function RoundView({
   })
   const unit = lesson && c.byKey[lesson.split(':')[0]]
   const remaining = round.remaining || []
+  const pending = unit ? activities(unit).filter((r) => !p.done.includes(r.lesson!)) : []
   const following = unit
-    ? activities(unit).find((r) => !p.done.includes(r.lesson!))
+    ? pending.find((r) => !r.notes) || pending[0]
     : remaining.length
       ? { ...round, items: remaining.slice(0, count), remaining: remaining.slice(count) }
       : undefined
@@ -204,8 +210,10 @@ function RoundView({
         <button title="Exit session" className="icon" onClick={close}>
           <X />
         </button>
-        <strong>{round.title}</strong>
-        {timed ? (
+        <strong>{mode === 'read' && unit ? unit.title : round.title}</strong>
+        {note ? (
+          <span />
+        ) : timed ? (
           <span className="row">
             <Timer size={16} />
             {left}s
@@ -216,7 +224,7 @@ function RoundView({
           </span>
         )}
       </div>
-      <progress max={count} value={finished ? count : index} />
+      {!note && <progress max={count} value={finished ? count : index} />}
       {finished ? (
         <section className="card studycard center">
           <CheckCircle2 size={52} color="var(--green)" />
@@ -239,7 +247,12 @@ function RoundView({
             </button>
             {following && (
               <button className="primary" onClick={() => restart(following)}>
-                {unit ? 'Next activity' : 'Next ' + following.items.length} <ArrowRight size={16} />
+                {unit
+                  ? mode === 'read'
+                    ? 'Start ' + following.title.toLowerCase()
+                    : 'Next activity'
+                  : 'Next ' + following.items.length}{' '}
+                <ArrowRight size={16} />
               </button>
             )}
           </div>
@@ -247,23 +260,7 @@ function RoundView({
       ) : (
         <>
           {note ? (
-            <section className="card studycard">
-              <div className="eyebrow row">
-                <BookOpen size={18} />
-                Grammar
-              </div>
-              <h2>{note.title}</h2>
-              <p>{note.body}</p>
-              {note.examples?.map((ex) => (
-                <div className="sample" key={ex.id}>
-                  <div className="row spread">
-                    <Arabic text={ex.arabic} />
-                    <Audio text={ex.arabic} />
-                  </div>
-                  <p>{ex.english}</p>
-                </div>
-              ))}
-            </section>
+            <Notes notes={round.notes!} index={index} move={advance} finish={next} />
           ) : (
             <section className="card studycard center">
               <div className="row spread">
@@ -376,7 +373,7 @@ function RoundView({
               ))}
             </div>
           ) : (
-            (mode === 'cards' || note || result !== undefined) && (
+            (mode === 'cards' || result !== undefined) && (
               <button className="primary wide" onClick={proceed}>
                 {mode === 'cards' ? 'Show answer' : index === count - 1 ? 'Finish' : 'Continue'}{' '}
                 <ArrowRight size={18} />

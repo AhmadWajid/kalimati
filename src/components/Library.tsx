@@ -1,150 +1,20 @@
 import { useState } from 'react'
 import {
   Search,
-  ArrowRight,
   ChevronLeft,
   ChevronRight,
-  Layers,
-  BookOpen,
   Bookmark,
+  Layers,
+  SlidersHorizontal,
   RefreshCw,
+  X,
+  Clock3,
+  Star,
+  BookOpen,
 } from 'lucide-react'
-import {
-  shuffle,
-  matches,
-  stats,
-  vocabularyPool,
-  studyOrder,
-  isSingle,
-  type Item,
-  type Mode,
-} from '@/lib/study'
-import { Arabic, Audio, Save, Select, useStudy, fmt, Modal } from './shared'
-export function StudyThrough({ onChange }: { onChange?: (value: string) => void }) {
-  const { c, p, set } = useStudy()
-  return (
-    <div className="row through">
-      <span>Study through</span>
-      <Select
-        label="Study through"
-        value={p.vocabThrough}
-        change={(v) => {
-          set((s) => ({ ...s, preferencesChanged: Date.now(), vocabThrough: v }))
-          onChange?.(v)
-        }}
-      >
-        <option value="">No limit</option>
-        <option value="studied">Studied words only</option>
-        {c.stages.map((s) => (
-          <optgroup label={'Stage ' + s.number} key={s.number}>
-            {c.units
-              .filter((u) => u.stage === s.number && u.words.length)
-              .map((u) => (
-                <option key={u.key} value={u.key}>
-                  S{u.stage} · {u.title}
-                </option>
-              ))}
-          </optgroup>
-        ))}
-      </Select>
-    </div>
-  )
-}
-
-export function Configure({
-  items,
-  close,
-  title,
-  initialMode = 'cards',
-  wordPool,
-  onThrough,
-}: {
-  items: Item[]
-  close: () => void
-  title: string
-  initialMode?: Mode
-  wordPool?: Item[]
-  onThrough?: (v: string) => void
-}) {
-  const { start, p } = useStudy()
-  const [mode, choose] = useState<Mode>(initialMode),
-    [reverse, flip] = useState(false),
-    [order, sort] = useState('smart'),
-    [n, limit] = useState(10)
-  const size = Math.min(n, items.length)
-  const needChoices = (mode === 'listen' || mode === 'quiz') && wordPool && wordPool.length < 2
-  function launch() {
-    close()
-    const deck = order === 'shuffle' ? shuffle(items) : order === 'smart' ? studyOrder(items, p) : items
-    start({
-      title,
-      answerPool: wordPool,
-      items: deck.slice(0, size),
-      remaining: deck.slice(size),
-      mode,
-      reverse: mode === 'listen' ? false : reverse,
-    })
-  }
-  return (
-    <Modal title="Study session" close={close}>
-      <p>
-        {title} · {fmt(items.length)} available
-      </p>
-      {wordPool && (
-        <div className="setting limit-setting">
-          <StudyThrough onChange={onThrough} />
-        </div>
-      )}
-      <div className="setting">
-        Study mode
-        <Select label="Study mode" value={mode} change={(v) => choose(v as Mode)}>
-          <option value="cards">Flashcards</option>
-          <option value="quiz">Multiple choice</option>
-          <option value="listen">Listening</option>
-          <option value="write">Typed recall</option>
-        </Select>
-      </div>
-      {mode !== 'listen' && (
-        <div className="setting">
-          Direction
-          <Select label="Direction" value={+reverse} change={(v) => flip(!!+v)}>
-            <option value="0">Arabic to English</option>
-            <option value="1">English to Arabic</option>
-          </Select>
-        </div>
-      )}
-      <div className="setting">
-        Session length
-        <Select label="Session length" value={size} change={(v) => limit(+v)}>
-          {[5, 10, 20, 30, 50, 100]
-            .filter((v) => v < items.length)
-            .map((i) => (
-              <option value={i} key={i}>
-                {i}
-              </option>
-            ))}
-          <option value={items.length}>All {fmt(items.length)}</option>
-        </Select>
-      </div>
-      <div className="setting">
-        Order
-        <Select label="Order" value={order} change={sort}>
-          <option value="smart">Due, then new</option>
-          <option value="normal">Course order</option>
-          <option value="shuffle">Shuffle</option>
-        </Select>
-      </div>
-      {!size ? (
-        <p role="status">No words match this limit. Choose a later lesson or change your filters.</p>
-      ) : needChoices ? (
-        <p role="status">Choose at least two words for this mode, or use flashcards or typed recall.</p>
-      ) : null}
-      <button className="primary wide" disabled={!size || !!needChoices} onClick={launch}>
-        Start session <ArrowRight size={18} />
-      </button>
-    </Modal>
-  )
-}
+import { matches, practicePool, stats, vocabularyPool, isSingle, type Item } from '@/lib/study'
+import { Arabic, Audio, Save, Select, useStudy, fmt } from './shared'
+import { Configure, StudyThrough } from './StudySetup'
 export function Library({ params }: { params: URLSearchParams }) {
   const { c, p, detail } = useStudy()
   const [section, stageTo] = useState(Number(params.get('stage')) || 0),
@@ -155,10 +25,12 @@ export function Library({ params }: { params: URLSearchParams }) {
     [page, toPage] = useState(0)
   const [config, configure] = useState(false),
     [singles, singleOnly] = useState(false)
+  const [filters, toggleFilters] = useState(false)
   function changeThrough(value: string) {
-    if (value && value !== 'studied') {
+    if (value) {
       unitTo('')
-      if (section && c.byKey[value].stage !== section) stageTo(0)
+      stageTo(0)
+      if (value === 'studied' && filter === 'New') filterTo('All')
     }
     toPage(0)
   }
@@ -169,18 +41,19 @@ export function Library({ params }: { params: URLSearchParams }) {
       (!unit || unit === w.unit) &&
       (!singles || sentences || isSingle(w)),
   )
-  const { seen, weak, due, mastered } = stats(scoped, p),
+  const results = scoped.filter((w) => matches(w, query))
+  const { seen, weak, due, mastered } = stats(results, p),
     saved = new Set(p.saved)
   const groups: Record<string, Item[]> = {
-    All: scoped,
-    Saved: scoped.filter((w) => saved.has(w.id)),
-    New: scoped.filter((w) => !p.memory[w.id]),
+    All: results,
+    Saved: results.filter((w) => saved.has(w.id)),
+    New: results.filter((w) => !p.memory[w.id]),
     Due: due,
     Difficult: weak,
     Studied: seen,
     Mastered: mastered,
   }
-  const items = (groups[filter] || scoped).filter((w) => matches(w, query))
+  const items = Object.hasOwn(groups, filter) ? groups[filter] : results
   const title = sentences ? 'Sentences' : 'Vocabulary'
   const last = Math.max(0, Math.ceil(items.length / 30) - 1),
     index = Math.min(page, last)
@@ -192,25 +65,49 @@ export function Library({ params }: { params: URLSearchParams }) {
     singleOnly(false)
     toPage(0)
   }
+  const later =
+    !!unit &&
+    !sentences &&
+    p.vocabThrough &&
+    p.vocabThrough !== 'studied' &&
+    c.units.findIndex((u) => u.key === unit) > c.units.findIndex((u) => u.key === p.vocabThrough)
+  const quick = ['All', 'Saved', 'Due', 'Difficult']
+  const active = !!(section || unit || (!sentences && singles) || !quick.includes(filter))
+  function selectFilter(label: string) {
+    filterTo(label)
+    toPage(0)
+  }
+  const available = new Set(list.map((w) => w.unit))
+  const noun = sentences ? 'sentence' : 'word'
   return (
-    <div className="library narrow">
-      <div className="row spread titleblock">
+    <div className="library study-page">
+      <div className="page-heading">
         <div>
-          <h1>{title}</h1>
-          <p>
-            {fmt(items.length)} {sentences ? 'sentence' : 'word'}
-            {items.length !== 1 ? 's' : ''} ·{' '}
-            {unit ? c.byKey[unit]?.title : section ? 'Stage ' + section : 'All stages'}
-          </p>
+          <h1>Vocabulary</h1>
+          <p>Find a {noun}, save it, or study your selection.</p>
         </div>
-        <button className="primary" disabled={!items.length} onClick={() => configure(true)}>
-          <Layers size={18} />
-          Study {sentences ? 'sentences' : 'words'}
-        </button>
+        <div className="segmented" role="group" aria-label="Vocabulary type">
+          {['Words', 'Sentences'].map((label, i) => (
+            <button
+              key={label}
+              aria-pressed={!!i === sentences}
+              onClick={() => {
+                if (!!i === sentences) return
+                switchTo(!!i)
+                selectFilter('All')
+                search('')
+                singleOnly(false)
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
-      <div className="row filters">
+      {!sentences && <StudyThrough onChange={changeThrough} />}
+      <div className="browse-tools">
         <label className="search">
-          <Search size={18} />
+          <Search size={19} />
           <input
             type="search"
             aria-label="Search"
@@ -222,98 +119,124 @@ export function Library({ params }: { params: URLSearchParams }) {
             }}
           />
         </label>
-        <Select
-          label="Stage"
-          value={section}
-          change={(v) => {
-            stageTo(+v)
-            unitTo('')
-            toPage(0)
-          }}
-        >
-          <option value={0}>All stages</option>
-          {c.stages.map((s) => (
-            <option key={s.number} value={s.number}>
-              Stage {s.number}
-            </option>
-          ))}
-        </Select>
-        <Select
-          label="Lesson"
-          value={unit}
-          change={(v) => {
-            unitTo(v)
-            toPage(0)
-          }}
-        >
-          <option value="">All lessons</option>
-          {c.units
-            .filter((u) => (!section || u.stage === section) && u.words.length)
-            .map((u) => (
-              <option key={u.key} value={u.key}>
-                {section ? '' : 'S' + u.stage + ' · '}
-                {u.title}
-              </option>
-            ))}
-        </Select>
-      </div>
-      {!sentences && (
-        <div className="limits row spread">
-          <StudyThrough onChange={changeThrough} />
-          <span>
-            {p.vocabThrough === 'studied'
-              ? 'Only words you’ve already reviewed.'
-              : p.vocabThrough
-                ? 'Includes this lesson and earlier lessons.'
-                : 'Choose the last lesson you’ve learned.'}
-          </span>
-        </div>
-      )}
-      <div className="parts">
-        {Object.keys(groups).map((k) => (
-          <button
-            key={k}
-            onClick={() => {
-              filterTo(k)
-              toPage(0)
-            }}
-            aria-pressed={filter === k}
-          >
-            {k === 'Saved' && <Bookmark size={14} />}
-            {k}
-            {k !== 'All' && k !== 'New' ? ' ' + fmt(groups[k].length) : ''}
-          </button>
-        ))}
-      </div>
-      <div className="row spread smalltools">
-        {!sentences ? (
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={singles}
-              onChange={() => {
-                singleOnly(!singles)
-                toPage(0)
-              }}
-            />
-            Single words only
-          </label>
-        ) : (
-          <span />
-        )}
         <button
-          className="row text"
-          onClick={() => {
-            switchTo(!sentences)
-            filterTo('All')
-            toPage(0)
-            search('')
-          }}
+          className="secondary filters-toggle"
+          aria-expanded={filters}
+          onClick={() => toggleFilters(!filters)}
         >
-          <BookOpen size={16} />
-          {sentences ? 'Browse words' : 'Browse sentences'}
+          <SlidersHorizontal size={16} />
+          Filters {active ? '•' : ''}
+        </button>
+        <button
+          className="primary launch-vocab"
+          disabled={!items.length}
+          onClick={() => configure(true)}
+        >
+          <Layers size={17} />
+          Study {noun}s
         </button>
       </div>
+      {filters && (
+        <section className="card filter-sheet">
+          <div className="setup-fields">
+            <div>
+              Stage
+              <Select
+                label="Stage"
+                value={section}
+                change={(v) => {
+                  stageTo(+v)
+                  unitTo('')
+                  toPage(0)
+                }}
+              >
+                <option value={0}>All stages</option>
+                {c.stages.map((s) => (
+                  <option key={s.number} value={s.number}>
+                    Stage {s.number}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              One lesson
+              <Select
+                label="Lesson"
+                value={unit}
+                change={(v) => {
+                  unitTo(v)
+                  toPage(0)
+                }}
+              >
+                <option value="">All lessons</option>
+                {c.units
+                  .filter(
+                    (u) => (!section || u.stage === section) && (available.has(u.key) || u.key === unit),
+                  )
+                  .map((u) => (
+                    <option key={u.key} value={u.key}>
+                      {section ? '' : 'S' + u.stage + ' · '}
+                      {u.title}
+                    </option>
+                  ))}
+              </Select>
+            </div>
+            <div>
+              Progress
+              <Select label="Progress filter" value={filter} change={selectFilter}>
+                {Object.keys(groups).map((k) => (
+                  <option value={k} key={k}>
+                    {k} ({fmt(groups[k].length)})
+                  </option>
+                ))}
+              </Select>
+            </div>
+          </div>
+          <div className="row spread">
+            {!sentences ? (
+              <label className="row">
+                <input
+                  type="checkbox"
+                  checked={singles}
+                  onChange={() => {
+                    singleOnly(!singles)
+                    toPage(0)
+                  }}
+                />
+                Single words only
+              </label>
+            ) : (
+              <span />
+            )}
+            <button className="text" onClick={reset}>
+              Clear filters
+            </button>
+          </div>
+        </section>
+      )}
+      <div className="collection-strip" role="group" aria-label="Collections">
+        {quick.map((label, i) => {
+          const Icon = [BookOpen, Bookmark, Clock3, Star][i]
+          return (
+            <button key={label} aria-pressed={filter === label} onClick={() => selectFilter(label)}>
+              <Icon size={16} />
+              {label} <span>{fmt(groups[label].length)}</span>
+            </button>
+          )
+        })}
+      </div>
+      {active && !filters && (
+        <div className="row active-filters">
+          {section > 0 && !unit && <span>Stage {section}</span>}
+          {unit && <span>{c.byKey[unit]?.title}</span>}
+          {!quick.includes(filter) && <span>{filter}</span>}
+          {singles && !sentences && <span>Single words</span>}
+          <button className="text row" onClick={reset}>
+            <X size={14} />
+            Clear filters
+          </button>
+        </div>
+      )}
       <div className="card rows">
         {items.slice(index * 30, index * 30 + 30).map((w) => (
           <div className="wordrow" key={w.id}>
@@ -341,20 +264,32 @@ export function Library({ params }: { params: URLSearchParams }) {
         ))}
         {!items.length && (
           <div className="empty">
-            <h2>No matches</h2>
+            <h2>
+              {later
+                ? 'Beyond your lesson limit'
+                : filter === 'Saved'
+                  ? 'No saved ' + noun + 's here'
+                  : 'No matches'}
+            </h2>
             <p>
-              {filter === 'Saved'
-                ? 'Bookmark a word to study it here.'
-                : filter === 'Due'
-                  ? 'No reviews due in this selection.'
-                  : filter === 'Difficult'
-                    ? 'No difficult items left in this selection.'
-                    : 'Try another search or group.'}
+              {later
+                ? 'Choose a later lesson under Study through to include this one.'
+                : !list.length
+                  ? 'Choose a lesson to include new words.'
+                  : filter === 'Saved'
+                    ? 'Tap the bookmark beside a ' + noun + ' to study it here.'
+                    : filter === 'Due'
+                      ? 'No reviews due in this selection.'
+                      : filter === 'Difficult'
+                        ? 'No difficult items left in this selection.'
+                        : 'Try another search or group.'}
             </p>
-            <button className="secondary" onClick={reset}>
-              <RefreshCw size={16} />
-              Clear filters
-            </button>
+            {!!list.length && (
+              <button className="secondary" onClick={reset}>
+                <RefreshCw size={16} />
+                Clear filters
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -388,9 +323,9 @@ export function Library({ params }: { params: URLSearchParams }) {
       {config && (
         <Configure
           items={items}
-          wordPool={sentences ? undefined : filter === 'Studied' ? seen : scoped}
-          onThrough={changeThrough}
-          title={unit ? c.byKey[unit].title : title + ' · ' + filter}
+          pool={practicePool(filter, items, scoped, p)}
+          initialMode="cards"
+          title={unit && c.byKey[unit] ? c.byKey[unit].title : title + ' · ' + filter}
           close={() => configure(false)}
         />
       )}
