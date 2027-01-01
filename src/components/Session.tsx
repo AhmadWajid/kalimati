@@ -14,7 +14,8 @@ import {
   type Item,
 } from '@/lib/study'
 import { Notes } from './Notes'
-import { Arabic, Audio, Save, Definition, speak, useStudy } from './shared'
+import { speak, stopSpeech } from '@/lib/reader'
+import { Arabic, Audio, Save, Definition, useStudy } from './shared'
 
 const ratings = [
   ['again', 'Again'],
@@ -93,7 +94,7 @@ function RoundView({
   useEffect(() => {
     if (!finished && spoken && (mode === 'listen' || (p.autoAudio && (!reverse || turned))))
       speak(spoken, p.slow, toast)
-    return () => window.speechSynthesis?.cancel()
+    return stopSpeech
   }, [spoken, mode, finished, p.slow, p.autoAudio, reverse, reverse && turned, toast])
   useEffect(() => {
     if (!timed || finished) return

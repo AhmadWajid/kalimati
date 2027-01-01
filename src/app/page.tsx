@@ -15,6 +15,8 @@ import { Practice, ProgressView } from '@/components/Practice'
 import { storageKey as key } from '@/lib/transfer'
 import { Credit } from '@/components/Credit'
 import { useCloud } from '@/components/Cloud'
+import { prepareVoice } from '@/lib/voicePack'
+import { stopSpeech } from '@/lib/reader'
 import { Session } from '@/components/Session'
 
 const links = [
@@ -47,6 +49,7 @@ export default function Home() {
       warn(true)
     }
     const change = () => {
+      stopSpeech()
       routeTo(location.hash.slice(1) || 'learn')
       session(undefined)
       show(undefined)
@@ -55,7 +58,9 @@ export default function Home() {
     change()
     window.addEventListener('hashchange', change)
     window.speechSynthesis?.getVoices()
+    void prepareVoice()
     return () => {
+      stopSpeech()
       window.removeEventListener('hashchange', change)
     }
   }, [])

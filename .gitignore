@@ -15,3 +15,4 @@ pages-dist/
 arabichub-device*.json
 kalimati-device*.json
 kalimati-progress-*.json
+public/reader/

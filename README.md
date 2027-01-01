@@ -23,11 +23,19 @@ The local server serves the course to anyone who can reach it. Keep that server 
 - **Learn** opens at Stage 1, Lesson 1. Use Alphabet for introductory letters. Select any group and lesson to see activities and notes. Unit notes open first, with examples and audio. Use the note index to revisit a topic, or start practice directly. Finishing the notes counts once toward completion.
 - **Vocabulary** searches Arabic, English, and available transliterations and alternate translations. Choose a stage or lesson, filter out phrases with Single words only, or bookmark entries to build a personal deck. Study words uses the current results across all pages. The Words and Sentences tabs switch the material. Open Filters to narrow the results by stage, lesson or progress.
 - **Study through** sets the last lesson to include in word sessions and vocabulary practice. Use the current lesson shortcut or choose any lesson from the list. Select All stages to include previous stages, or pick a stage to stay within it. Studied words only uses words already rated or answered here. All lessons clears the cutoff. The setting persists across visits and leaves sentence and grammar study unchanged.
-- **Practice** defaults to multiple choice. Choose a group of words or sentences, then select multiple choice, flashcards, listening or typing. Only typing requires entering an answer. A 60-second timer is available for multiple choice. Quick practice includes smart review, grammar and the alphabet chart. Arabic speech depends on the voices available to your browser.
+- **Practice** defaults to multiple choice. Choose a group of words or sentences, then select multiple choice, flashcards, listening or typing. Only typing requires entering an answer. A 60-second timer is available for multiple choice. Quick practice includes smart review, grammar and the alphabet chart. Settings shows the current Arabic voice and download progress.
 - **Progress** tracks activity, XP, recall, and course completion. Settings let you change your name, daily target, appearance, playback, and vowel marks.
 - Space reveals a flashcard. Keys 1 through 4 rate recall or choose a quiz option. Escape exits a session. Again schedules a review in five minutes and Hard in thirty minutes. Good and Easy increase the interval. Due cards come before new cards in the default order.
 
 State is stored in browser local storage, separate from the original app. Individual answers are saved as you go. Finishing a round earns XP. Google Drive sync is optional.
+
+## Arabic pronunciation
+
+Kalimati uses [Nutuq](https://github.com/KhaledElAnsari/nutuq) with [Nipponjo Mixer-TTS](https://huggingface.co/nutuq-tts/tts-arabic-nipponjo-ONNX), speaker 1, a synthetic male voice trained on Modern Standard Arabic material. The model and Arabic text frontend are licensed CC BY-NC 4.0 for noncommercial use. Speech runs locally. Marked text keeps its supplied vowels even when the display hides them. For unmarked text, libtashkeel predicts vowels and can make mistakes.
+
+The site starts downloading about 58 MB of voice files in the background. If the browser reports cellular, Data Saver or a slow connection, use Settings to start manually. Browsers that omit connection information start automatically. Pause retains complete files. A partially downloaded file starts over on resume. A tap during download waits for Fusha. A device voice may use a regional accent and plays only if the learner selects it in Settings. The selection and cached files stay on this device.
+
+The first dev or production build downloads pinned, checksum-verified model files from Hugging Face. The Pages export serves the reader locally under the configured base path. See scripts/reader-notices.txt for credits. Bump the cache name in src/lib/voicePack.ts when changing the model or runtime binaries.
 
 ## Progress transfers
 

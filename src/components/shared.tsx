@@ -4,9 +4,12 @@ import {
   useEffect,
   useRef,
   useState,
+  useSyncExternalStore,
   type Dispatch,
   type SetStateAction,
 } from 'react'
+import { pauseDownload, selectVoice, startDownload, voiceState, watchVoice } from '@/lib/voicePack'
+import { deviceVoice, speak, stopSpeech, subscribe, pendingText } from '@/lib/reader'
 import { Bookmark, ChevronDown, Volume2, X } from 'lucide-react'
 import { strip, type Catalogue, type Item, type Progress, type Round } from '@/lib/study'
 
@@ -36,31 +39,18 @@ export function Arabic({ text, className = '' }: { text: string; className?: str
     </bdi>
   )
 }
-export function speak(text: string, slow: boolean, toast: (s: string) => void) {
-  const synth = window.speechSynthesis
-  const failed = () => toast('Arabic speech is unavailable. Enable an Arabic voice on your device.')
-  if (!synth) return failed()
-  synth.cancel()
-  const utterance = new SpeechSynthesisUtterance(text)
-  const voice = synth.getVoices().find((v) => v.lang.startsWith('ar'))
-  if (voice) utterance.voice = voice
-  utterance.lang = voice?.lang || 'ar-SA'
-  utterance.rate = slow ? 0.6 : 0.88
-  utterance.onerror = (e) => {
-    if (!['interrupted', 'canceled'].includes(e.error)) failed()
-  }
-  synth.speak(utterance)
-}
 export function Audio({ text, large = false }: { text: string; large?: boolean }) {
   const { p, toast } = useStudy()
+  const loading = useSyncExternalStore(subscribe, () => pendingText() === text, () => false)
   return (
     <button
       className={'icon audio ' + (large ? 'large' : '')}
-      aria-label="Listen to pronunciation"
-      title="Listen"
+      aria-busy={loading}
+      aria-label={loading ? 'Preparing pronunciation' : 'Listen to pronunciation'}
+      title={loading ? 'Preparing Arabic audio…' : 'Listen'}
       onClick={() => speak(text, p.slow, toast)}
     >
-      <Volume2 size={large ? 25 : 19} />
+      {loading ? '…' : <Volume2 size={large ? 25 : 19} />}
     </button>
   )
 }
@@ -230,6 +220,7 @@ export function SettingsPanel({ close }: { close: () => void }) {
           ))}
         </Select>
       </div>
+      <VoiceSetting />
       {toggles.map(([k, label]) => (
         <label key={k} className="setting">
           {label}
@@ -246,5 +237,48 @@ export function SettingsPanel({ close }: { close: () => void }) {
         Done
       </button>
     </Modal>
+  )
+}
+
+function VoiceSetting() {
+  const { status, active, system, percent } = useSyncExternalStore(watchVoice, voiceState, voiceState)
+  const [name, setName] = useState('')
+  useEffect(() => {
+    const refresh = () => setName(deviceVoice()?.name || '')
+    refresh()
+    window.speechSynthesis?.addEventListener('voiceschanged', refresh)
+    return () => window.speechSynthesis?.removeEventListener('voiceschanged', refresh)
+  }, [])
+  const details = {
+    waiting: 'Fusha · 58 MB · Waiting for a faster connection',
+    downloading: `Downloading Fusha · ${percent}% of 58 MB`,
+    paused: 'Fusha · 58 MB · Paused',
+    ready: active ? 'Male · Downloaded' : 'Fusha · Downloaded',
+    failed: 'Fusha unavailable · Try again',
+    unsupported: 'Fusha unavailable in this browser',
+  }
+  return (
+    <div className="setting voice-setting">
+      <div>
+        <strong>{system ? 'Built-in · ' + (name || 'Unavailable') : 'Arabic voice · Fusha'}</strong>
+        <small>{details[status]}</small>
+        {name && status !== 'ready' && !system && (
+          <button className="voice-choice" onClick={() => {
+            stopSpeech()
+            pauseDownload()
+            selectVoice(false)
+          }}>Use built-in {name} instead</button>
+        )}
+        {status === 'downloading' && <progress aria-label="Downloading Fusha" max={100} value={percent} />}
+      </div>
+      {status === 'ready' ? (
+        <input type="checkbox" role="switch" aria-label="Use Fusha" checked={active} disabled={!name && active}
+          onChange={() => { stopSpeech(); selectVoice(!active) }} />
+      ) : status !== 'unsupported' && (
+        <button className="secondary" onClick={status === 'downloading' ? pauseDownload : startDownload}>
+          {status === 'downloading' ? 'Pause' : status === 'paused' ? 'Resume' : status === 'failed' ? 'Retry' : 'Download'}
+        </button>
+      )}
+    </div>
   )
 }

@@ -11,7 +11,7 @@ execFileSync(process.execPath, ['node_modules/next/dist/bin/next', 'build'], {
 mkdirSync(output)
 for (const name of readdirSync('out')) {
   if (
-    /^(_next|404|_not-found|404\.html|index\.html|index\.txt|__next[\w.-]*\.txt|mark\.svg|medina\.webp|icon\.svg|privacy\.html)$/.test(
+    /^(reader|_next|404|_not-found|404\.html|index\.html|index\.txt|__next[\w.-]*\.txt|mark\.svg|medina\.webp|icon\.svg|privacy\.html)$/.test(
       name,
     )
   )
