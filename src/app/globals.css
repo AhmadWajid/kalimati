@@ -1481,7 +1481,9 @@ body:has(.study) {
 }
 .welcome .hero:before {
   opacity: 0.65;
-  background-position: 70% center;
+  background-position: right center;
+  background-size: auto 100%;
+  mask-image: linear-gradient(to right, transparent 30%, black 75%);
 }
 .welcome article > p {
   font-size: 12px;
@@ -1591,4 +1593,100 @@ body:has(.study) {
   color: var(--green);
   text-decoration: underline;
   margin-top: 6px;
+}
+
+.first-visit,
+.welcome-sync {
+  display: grid;
+  gap: 9px;
+  margin-top: 20px;
+}
+.first-visit label,
+.first-visit legend {
+  font-size: 14px;
+  font-weight: 650;
+}
+.first-visit input {
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 13px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  font-size: 16px;
+}
+.first-visit fieldset {
+  border: 0;
+  min-width: 0;
+  padding: 0;
+  margin: 9px 0 7px;
+}
+.first-visit legend {
+  padding: 0;
+}
+.goal-options {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 9px 0 7px;
+}
+.goal-options button {
+  border-radius: 10px;
+  padding: 12px 4px;
+  color: var(--text);
+  font-size: 14px;
+  border: 1px solid var(--line);
+  font-weight: 600;
+}
+.goal-options button[aria-pressed='true'] {
+  color: var(--green);
+  background: var(--tint);
+  border-color: var(--green);
+  box-shadow: inset 0 0 0 0.5px var(--green);
+}
+.first-visit small,
+.welcome-sync p,
+.welcome-import p {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text);
+}
+.first-visit > small,
+.welcome-sync p,
+.welcome-import {
+  text-align: center;
+}
+.welcome-sync:not(:empty) {
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+  margin-top: 17px;
+}
+.welcome-import {
+  font-size: 13px;
+  margin-top: 15px;
+  color: var(--green);
+}
+.welcome-import summary {
+  cursor: pointer;
+  padding: 5px;
+  margin: 0;
+  font-weight: 580;
+}
+.welcome-import .open-device {
+  margin: 12px 0 8px;
+}
+.welcome [role='alert'] {
+  color: var(--bad);
+}
+@media (max-width: 520px) {
+  .welcome {
+    padding: 12px;
+  }
+  .welcome .hero {
+    margin-top: 14px;
+    padding: 18px 15px;
+  }
+  .welcome .hero p {
+    font-size: 14px;
+  }
 }

@@ -3,7 +3,7 @@ const path =
   process.env.ARABIC_COURSE ||
   '/Applications/Runner.app/WrappedBundle/Frameworks/App.framework/flutter_assets/assets/content/course.json'
 const dest = 'public/course.json'
-const file = existsSync(path) ? path : dest
+const file = existsSync(path) ? path : existsSync(dest) ? dest : 'public/lessons.json'
 if (!existsSync(file))
   throw Error('Set ARABIC_COURSE to your local course.json or place it in public/course.json.')
 const source = readFileSync(file, 'utf8')

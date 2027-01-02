@@ -9,7 +9,7 @@ export function Credit() {
       >
         ArabicHub app
       </a>{' '}
-      by Zintelli Ltd. Course files come from your own copy.{' '}
+      by Zintelli Ltd. Lessons follow the Madinah Arabic books.{' '}
       <a
         href={(process.env.NEXT_PUBLIC_BASE_PATH || '') + '/privacy.html'}
         target="_blank"
